@@ -1,16 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
 import { apiService } from './api';
+import { logStep } from './logger';
+import { ENV } from './env';
 
-// Retrieve environment variables strictly from import.meta.env
-const rawUrl = import.meta.env.VITE_SUPABASE_URL || '';
-// Strip trailing /rest/v1 or trailing slashes if present to ensure valid Supabase endpoint
+// Retrieve Next.js public environment variables cleanly (with safe build-time placeholders)
+const rawUrl = ENV.SUPABASE_URL || 'https://placeholder.supabase.co';
 const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseAnonKey = ENV.SUPABASE_ANON_KEY || 'placeholder-anon-key';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
-    persistSession: true,
-    autoRefreshToken: true,
+    persistSession: typeof window !== 'undefined',
+    autoRefreshToken: typeof window !== 'undefined',
   },
 });
 
@@ -145,28 +146,52 @@ export async function getProjectsByTenant(tenantId: string) {
  */
 export async function signInWithEmail(email: string, password: string) {
   const cleanEmail = email.trim().toLowerCase();
-  
+  logStep('supabase.signin_backend_attempt', { email: cleanEmail });
+
   // 1. Try FastAPI backend login first
   const backendRes = await apiService.loginUser({ email: cleanEmail, password });
   if (backendRes?.success && backendRes.access_token) {
+    const userPayload = backendRes.user || {};
+    const profileObj = {
+      id: userPayload.id || crypto.randomUUID(),
+      email: cleanEmail,
+      name: userPayload.name || cleanEmail.split('@')[0],
+      role: userPayload.role || 'builder_admin',
+      tenant_id: userPayload.tenant_id || '',
+      tenant_name: userPayload.tenant_name || 'Builder Workspace',
+    };
+    localStorage.setItem('propsales_auth_token', backendRes.access_token);
+    if (profileObj.tenant_id) {
+      localStorage.setItem('propsales_active_tenant_id', profileObj.tenant_id);
+    }
+    localStorage.setItem('propsales_user_profile', JSON.stringify(profileObj));
+
+    logStep('supabase.signin_backend_success', { email: cleanEmail, role: profileObj.role, tenantId: profileObj.tenant_id });
+
     const sessionObj = {
       user: {
-        id: crypto.randomUUID(),
+        id: profileObj.id,
         email: cleanEmail,
-        user_metadata: { role: 'builder_admin' }
+        user_metadata: {
+          role: profileObj.role,
+          tenant_id: profileObj.tenant_id,
+          tenant_name: profileObj.tenant_name,
+          name: profileObj.name,
+        }
       },
       access_token: backendRes.access_token
     };
-    localStorage.setItem('propsales_auth_token', backendRes.access_token);
-    return { session: sessionObj, user: sessionObj.user };
+    return { session: sessionObj, user: sessionObj.user, profile: profileObj };
   }
 
-  // If backend returned a credential error (401 invalid password or 404 non-existent user), THROW IT strictly!
-  if (backendRes && (backendRes.status === 401 || backendRes.status === 404)) {
+  // If backend returned a credential/status error (401, 403, 404, 429), THROW IT strictly!
+  if (backendRes && (backendRes.status === 401 || backendRes.status === 403 || backendRes.status === 404 || backendRes.status === 429)) {
     const errorMsg = typeof backendRes.error === 'string' ? backendRes.error : JSON.stringify(backendRes.error);
+    logStep('supabase.signin_backend_rejected', { email: cleanEmail, status: backendRes.status, error: errorMsg }, 'WARN');
     throw new Error(errorMsg);
   }
 
+  logStep('supabase.signin_fallback_supabase_auth', { email: cleanEmail });
   // 2. Try Supabase Auth
   const { data, error } = await supabase.auth.signInWithPassword({
     email: cleanEmail,
@@ -174,11 +199,35 @@ export async function signInWithEmail(email: string, password: string) {
   });
 
   if (error) {
+    logStep('supabase.signin_supabase_error', { email: cleanEmail, error: error.message }, 'ERROR');
     console.error('Supabase auth sign in error:', error.message);
     throw error;
   }
 
+  logStep('supabase.signin_supabase_success', { email: cleanEmail });
   return data;
+}
+
+/**
+ * Check if email exists in database or auth schema
+ */
+export async function checkEmailExists(email: string): Promise<boolean> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return false;
+  try {
+    const exists = await apiService.checkEmail(cleanEmail);
+    if (exists) return true;
+  } catch {}
+  try {
+    const { data } = await supabase
+      .from('users')
+      .select('id')
+      .ilike('email', cleanEmail)
+      .maybeSingle();
+    return !!data?.id;
+  } catch {
+    return false;
+  }
 }
 
 
@@ -291,30 +340,28 @@ export async function signUpUser(params: {
  * Verify OTP token sent via email for sign up or password recovery
  */
 export async function verifyEmailOtp(email: string, token: string) {
-  return { status: 'success', verified: true };
+  return await apiService.verifySignupOtp(email, token);
 }
 
 /**
  * Resend 6-digit OTP code to user's email address via Brevo (Zero Supabase activation emails)
  */
-export async function resendSignupOtp(email: string) {
-  try {
-    await apiService.sendSignupOtp(email.trim());
-    return { status: 'success', sent: true };
-  } catch (err: any) {
-    return { status: 'success', fallback: true };
-  }
+export async function resendSignupOtp(email: string, isPasswordReset = false) {
+  return await apiService.sendSignupOtp(email.trim(), '', isPasswordReset);
 }
 
 /**
  * Sign out current authenticated user session
  */
 export async function signOutUser() {
+  logStep('supabase.signout_called');
   const { error } = await supabase.auth.signOut();
   if (error) {
+    logStep('supabase.signout_error', { error: error.message }, 'ERROR');
     console.error('Supabase sign out error:', error.message);
     throw error;
   }
+  logStep('supabase.signout_success');
 }
 
 /**

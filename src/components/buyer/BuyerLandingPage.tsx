@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   MapPin,
@@ -11,9 +11,12 @@ import {
   Phone,
   Landmark,
   Compass,
-  Maximize2
+  Maximize2,
+  MessageSquare
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { apiService } from '../../lib/api';
+import { buildWhatsAppUrl } from '../../lib/validators';
 import { Footer } from '../layout/Footer';
 import { LegalModalType } from '../legal/LegalModals';
 
@@ -22,19 +25,54 @@ export const BuyerLandingPage: React.FC<{
   onOpenLegalModal?: (type: LegalModalType) => void;
   cookieConsent?: 'accepted' | 'declined' | null;
 }> = ({ onOpenWidget, onOpenLegalModal, cookieConsent }) => {
-  const { activeProject, flats } = useApp();
+  const { activeProject, activeTenant, flats } = useApp();
+  const [whatsappPhone, setWhatsappPhone] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadWa() {
+      const cfg = await apiService.getWhatsAppConfig(activeTenant?.id);
+      if (mounted && cfg?.phone_number !== undefined) {
+        setWhatsappPhone((cfg.phone_number || '').trim());
+      }
+    }
+    loadWa();
+
+    const onUpdate = (e: Event) => {
+      const cfg = (e as CustomEvent)?.detail?.config;
+      if (cfg?.phone_number !== undefined) {
+        setWhatsappPhone((cfg.phone_number || '').trim());
+      } else {
+        loadWa();
+      }
+    };
+    window.addEventListener('propos:whatsapp-config-updated', onUpdate);
+    return () => {
+      mounted = false;
+      window.removeEventListener('propos:whatsapp-config-updated', onUpdate);
+    };
+  }, [activeTenant?.id]);
+
+  const directWaUrl = buildWhatsAppUrl(
+    whatsappPhone,
+    `Hi! I am interested in learning more about ${activeProject?.name || 'your project'}.`
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      
+
       {/* Property Hero Section */}
       <div className="relative overflow-hidden bg-slate-900 text-white py-20 px-6 sm:px-12">
-        <div className="absolute inset-0 z-0 opacity-30">
-          <img
-            src={activeProject?.galleryImages?.[0] || 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&q=80&w=1600'}
-            alt={activeProject?.name || 'Luxury Residence'}
-            className="w-full h-full object-cover"
-          />
+        <div className="absolute inset-0 z-0 opacity-35">
+          {activeProject?.galleryImages?.[0] ? (
+            <img
+              src={activeProject.galleryImages[0]}
+              alt={activeProject?.name || 'Property Showcase'}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-sky-950 via-slate-900 to-indigo-950" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/80 to-transparent"></div>
         </div>
 
@@ -69,6 +107,20 @@ export const BuyerLandingPage: React.FC<{
             >
               <Phone className="w-4 h-4" /> Talk to AI Voice Agent
             </button>
+            <a
+              href={directWaUrl || '#'}
+              target={directWaUrl ? '_blank' : undefined}
+              rel={directWaUrl ? 'noreferrer' : undefined}
+              onClick={(e) => {
+                if (!directWaUrl) {
+                  e.preventDefault();
+                  if (onOpenWidget) onOpenWidget('chat');
+                }
+              }}
+              className="px-6 py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-extrabold text-sm transition shadow-xl shadow-emerald-500/30 flex items-center gap-2"
+            >
+              <MessageSquare className="w-4 h-4 fill-white/20" /> WhatsApp Direct Chat
+            </a>
             <button
               onClick={() => onOpenWidget && onOpenWidget('booking')}
               className="px-6 py-3.5 rounded-2xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-sm transition hover:bg-slate-100"

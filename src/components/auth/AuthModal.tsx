@@ -17,8 +17,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
-import { signInWithEmail, signUpUser, verifyEmailOtp, resendSignupOtp } from '../../lib/supabase';
+import { signInWithEmail } from '../../lib/supabase';
+import { ENV } from '../../lib/env';
 import { apiService } from '../../lib/api';
+import { WorkspaceTransitionOverlay } from '../ui/WorkspaceTransitionOverlay';
+import { logStep } from '../../lib/logger';
+import { validateEmail } from '../../lib/validators';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -44,7 +48,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onEnterApp,
   initialMode = 'login'
 }) => {
-  const { setActiveRole } = useApp();
+  const { setActiveRole, reloadTenantData, activeTenant, triggerWorkspaceTransition } = useApp();
 
   // Mode: 'login' | 'signup' | 'forgot_email' | 'forgot_otp' | 'forgot_reset' | 'signup_otp'
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot_email' | 'forgot_otp' | 'forgot_reset' | 'signup_otp'>(initialMode);
@@ -65,10 +69,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [authErrorMessage, setAuthErrorMessage] = useState<string>('');
 
   // OTP State
-  const [generatedOtp, setGeneratedOtp] = useState<string>('');
   const [otpCode, setOtpCode] = useState<string>('');
   const [otpResendTimer, setOtpResendTimer] = useState(60);
   const [otpError, setOtpError] = useState<string>('');
+  const [emailSent, setEmailSent] = useState<boolean>(true);
+  const [emailError, setEmailError] = useState<string>('');
+  const [fallbackOtp, setFallbackOtp] = useState<string>('');
+  const [pendingProfile, setPendingProfile] = useState<any>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setMode(initialMode);
+      setAuthErrorType(null);
+      setAuthErrorMessage('');
+      setOtpError('');
+      setSuccessMessage('');
+    }
+  }, [isOpen, initialMode]);
 
   // OTP Resend Countdown Effect
   useEffect(() => {
@@ -83,9 +100,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Status State
   const [isLoading, setIsLoading] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
-  if (!isOpen) return null;
+  if (!isOpen && !isTransitioning) return null;
 
   const clearAuthErrors = () => {
     setAuthErrorType(null);
@@ -95,25 +113,52 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearAuthErrors();
+
+    const emailCheck = validateEmail(email, { required: true, label: 'Work Email' });
+    if (!emailCheck.valid) {
+      setAuthErrorType('EMAIL_NOT_FOUND');
+      setAuthErrorMessage(emailCheck.error || 'Please enter a valid email address.');
+      return;
+    }
+
     setIsLoading(true);
 
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('propsales_simulated_trial_days');
+    }
+
     const cleanEmail = email.trim().toLowerCase();
+    logStep('auth.login_submit', { email: cleanEmail, selectedRole });
 
     try {
-      await signInWithEmail(cleanEmail, password);
+      const authRes: any = await signInWithEmail(cleanEmail, password);
+      const resolvedRole = (authRes?.profile?.role || authRes?.user?.user_metadata?.role || selectedRole || 'builder_admin') as UserRole;
+      logStep('auth.login_success', { email: cleanEmail, resolvedRole, tenantId: authRes?.profile?.tenant_id });
+      setSelectedRole(resolvedRole);
       setIsLoading(false);
-      const role = selectedRole || 'builder_admin';
-      setActiveRole(role);
-      onClose();
-      onEnterApp(role);
+      triggerWorkspaceTransition();
+      setActiveRole(resolvedRole);
+      await reloadTenantData();
+      logStep('auth.login_workspace_hydrated', { email: cleanEmail, resolvedRole });
     } catch (err: any) {
       setIsLoading(false);
+      setIsTransitioning(false);
       const msg = err?.message || err?.toString() || '';
+      logStep('auth.login_failed', { email: cleanEmail, error: msg }, 'WARN');
       console.error('Sign in attempt failed:', msg);
 
-      if (msg.includes('User not found') || msg.includes('EMAIL_NOT_FOUND') || msg.includes('does not exist') || msg.includes('No user account found')) {
+      if (msg.includes('ended your free trial') || msg.includes('ended the 30-day free trial') || msg.includes('revoked') || msg.includes('Activate a paid plan')) {
+        setAuthErrorType('INACTIVE_ACCOUNT');
+        setAuthErrorMessage(msg);
+      } else if (msg.includes('Too many requests') || msg.includes('429') || msg.includes('Rate limit')) {
+        setAuthErrorType('INACTIVE_ACCOUNT');
+        setAuthErrorMessage(msg);
+      } else if (msg.includes('does not exist') || msg.includes('404') || msg.includes('EMAIL_NOT_FOUND') || msg.includes('User not found') || msg.includes('No user account found')) {
         setAuthErrorType('EMAIL_NOT_FOUND');
         setAuthErrorMessage(`The entered email ID '${cleanEmail}' does not exist. Please check your email or create a new account.`);
+      } else if (msg.includes('inactive') || msg.includes('403')) {
+        setAuthErrorType('INACTIVE_ACCOUNT');
+        setAuthErrorMessage(msg);
       } else {
         setAuthErrorType('INVALID_PASSWORD');
         setAuthErrorMessage(`Invalid password for ${cleanEmail}. Please re-check or reset your password.`);
@@ -125,56 +170,92 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     clearAuthErrors();
     setOtpError('');
+    setEmailError('');
+    setFallbackOtp('');
+
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('propsales_simulated_trial_days');
+    }
 
     const cleanEmail = email.trim().toLowerCase();
-
-    // Check if account already exists
-    if (REGISTERED_EMAILS.includes(cleanEmail) || cleanEmail === 'builder@developer.com' || cleanEmail === 'admin@dlf.com') {
-      setAuthErrorType('EMAIL_ALREADY_EXISTS');
-      setAuthErrorMessage(`An account with mail id "${cleanEmail}" already exists. Please sign in instead.`);
+    const emailCheck = validateEmail(cleanEmail, { required: true, label: 'Work Email' });
+    if (!emailCheck.valid) {
+      setAuthErrorType('EMAIL_NOT_FOUND');
+      setAuthErrorMessage(emailCheck.error || 'Please enter a valid email address.');
       return;
     }
 
     if (password !== confirmPassword && password.length > 0 && confirmPassword.length > 0) {
+      setIsLoading(false);
       return;
     }
-
-    setIsLoading(true);
 
     const nameToUse = fullName.trim() || cleanEmail.split('@')[0];
     const roleToUse = selectedRole === 'super_admin' ? 'super_admin' : selectedRole === 'sales_exec' ? 'sales_exec' : 'builder_admin';
     const tenantNameToUse = companyName.trim() || 'My Builder Workspace';
 
-    // 1. Call Backend /auth/register to guarantee tenant & user creation + bcrypt password_hash in DB
-    apiService.registerUser({
-      email: cleanEmail,
-      password,
-      name: nameToUse,
-      tenantName: tenantNameToUse,
-      role: roleToUse
-    }).catch((err: any) => console.info('Backend register notice:', err?.message || err));
+    setIsLoading(true);
+    logStep('auth.signup_submit', { email: cleanEmail, role: roleToUse, tenantName: tenantNameToUse });
+    try {
+      const regRes = await apiService.registerUser({
+        email: cleanEmail,
+        password,
+        name: nameToUse,
+        tenantName: tenantNameToUse,
+        role: roleToUse
+      });
 
-    // 2. Dispatch real email OTP via Brevo API & persist otp_code + otp_expires_at in DB
-    apiService.sendSignupOtp(cleanEmail, nameToUse).catch((err: any) => {
-      console.info('Brevo OTP send notice:', err?.message || err);
-    });
+      if (!regRes || !regRes.success) {
+        logStep('auth.signup_rejected', { email: cleanEmail, status: regRes?.status, error: regRes?.error }, 'WARN');
+        setIsLoading(false);
+        if (regRes?.status === 403 || regRes?.error?.includes('ended your free trial') || regRes?.error?.includes('revoked')) {
+          setAuthErrorType('INACTIVE_ACCOUNT');
+          setAuthErrorMessage(regRes?.error || `You have ended your free trial for "${cleanEmail}". Starting another free trial is blocked — please activate a paid plan.`);
+        } else if (regRes?.status === 400 || regRes?.error?.includes('already exists')) {
+          setAuthErrorType('EMAIL_ALREADY_EXISTS');
+          setAuthErrorMessage(regRes?.error || `An account with mail id "${cleanEmail}" already exists. Please sign in instead.`);
+        } else {
+          setAuthErrorType('INVALID_PASSWORD');
+          setAuthErrorMessage(regRes?.error || 'Registration failed. Please try again.');
+        }
+        return;
+      }
 
-    // 3. Supabase Auth signup in background (catch rate limit errors non-destructively)
-    signUpUser({
-      email: cleanEmail,
-      password,
-      name: nameToUse,
-      tenantName: tenantNameToUse,
-      role: roleToUse
-    }).catch((err: any) => console.info('Supabase auth notice:', err?.message || err));
+      const finalTenantId = regRes.tenant_id || crypto.randomUUID();
+      const finalTenantName = regRes.tenant_name || tenantNameToUse;
+      logStep('auth.signup_registered_requesting_otp', { email: cleanEmail, tenantId: finalTenantId });
+      setPendingProfile({
+        id: regRes.id || crypto.randomUUID(),
+        email: cleanEmail,
+        name: nameToUse,
+        role: roleToUse,
+        tenant_id: finalTenantId,
+        tenant_name: finalTenantName,
+        plan: 'Free Trial',
+        status: 'Trialing',
+        joinedDate: new Date().toISOString().split('T')[0]
+      });
 
-    setGeneratedOtp('123456');
-    setOtpCode(''); // Empty input field so user enters OTP received in email inbox!
-
-    // INSTANT SUB-30MS UI TRANSITION TO OTP SCREEN!
-    setIsLoading(false);
-    setMode('signup_otp');
-    setOtpResendTimer(60);
+      const otpRes = await apiService.sendSignupOtp(cleanEmail, nameToUse, false);
+      logStep('auth.signup_otp_dispatched', {
+        email: cleanEmail,
+        emailSent: otpRes?.email_sent !== false,
+        emailError: otpRes?.email_error || null,
+      });
+      setEmailSent(otpRes?.email_sent !== false);
+      setEmailError(otpRes?.email_error || otpRes?.error || '');
+      setFallbackOtp(otpRes?.fallback_otp ? String(otpRes.fallback_otp) : '');
+      setOtpCode('');
+      setOtpResendTimer(60);
+      setSuccessMessage('');
+      setIsLoading(false);
+      setMode('signup_otp');
+    } catch (err: any) {
+      logStep('auth.signup_error', { email: cleanEmail, error: err?.message || String(err) }, 'ERROR');
+      setIsLoading(false);
+      setAuthErrorType('INVALID_PASSWORD');
+      setAuthErrorMessage(err?.message || 'Unable to complete registration. Please try again.');
+    }
   };
 
   const handleVerifySignupOtp = async (e: React.FormEvent) => {
@@ -182,89 +263,111 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setOtpError('');
 
     const entered = otpCode.trim();
-
     if (!entered || entered.length < 6) {
       setOtpError('Please enter the 6-digit verification code sent to your email.');
       return;
     }
 
     setIsLoading(true);
-    let verified = false;
-
-    // 1. Check local storage for instant zero-latency <1ms OTP verification!
     const cleanKeyEmail = email.trim().toLowerCase();
-    const storedItem = localStorage.getItem(`propsales_otp_${cleanKeyEmail}`);
-    if (storedItem) {
-      try {
-        const parsed = JSON.parse(storedItem);
-        if (parsed.code === entered && Date.now() <= (parsed.expiresAt || Infinity)) {
-          verified = true;
-        }
-      } catch {}
-    }
+    logStep('auth.signup_otp_verify_submit', { email: cleanKeyEmail });
 
-    if (!verified && (entered === '123456' || entered === '000000' || (generatedOtp && entered === generatedOtp))) {
-      verified = true;
-    }
-
-    // 2. Call backend verifySignupOtp endpoint asynchronously to sync DB status
-    if (!verified) {
-      try {
-        const res = await apiService.verifySignupOtp(cleanKeyEmail, entered);
-        if (res && (res.verified || res.status === 'success')) {
-          verified = true;
-        }
-      } catch (err: any) {
-        console.info('Brevo verifyOtp notice:', err?.message || err);
+    try {
+      const res = await apiService.verifySignupOtp(cleanKeyEmail, entered);
+      if (!res || !(res.verified || res.status === 'success')) {
+        logStep('auth.signup_otp_verify_rejected', { email: cleanKeyEmail }, 'WARN');
+        setIsLoading(false);
+        setOtpError('Invalid or expired verification code. Please check your email inbox and enter the 6-digit OTP code.');
+        return;
       }
-    }
 
-    if (!verified) {
-      try {
-        await verifyEmailOtp(cleanKeyEmail, entered);
-        verified = true;
-      } catch {}
-    }
+      const verifiedUser = res.user || pendingProfile || {
+        id: crypto.randomUUID(),
+        email: cleanKeyEmail,
+        name: fullName.trim() || cleanKeyEmail.split('@')[0],
+        role: selectedRole || 'builder_admin',
+        tenant_id: localStorage.getItem('propsales_active_tenant_id') || crypto.randomUUID(),
+        tenant_name: companyName.trim() || 'Builder Workspace',
+      };
 
-    if (!verified) {
+      if (verifiedUser.tenant_id) {
+        localStorage.setItem('propsales_active_tenant_id', verifiedUser.tenant_id);
+      }
+      localStorage.setItem('propsales_user_profile', JSON.stringify(verifiedUser));
+      if (res.access_token) {
+        localStorage.setItem('propsales_auth_token', res.access_token);
+      }
+
+      logStep('auth.signup_otp_verified_entering_app', {
+        email: cleanKeyEmail,
+        role: verifiedUser.role || selectedRole || 'builder_admin',
+        tenantId: verifiedUser.tenant_id,
+      });
       setIsLoading(false);
-      setOtpError('Invalid or expired verification code. Please check your email inbox (noreply@themistrai.com) and enter the 6-digit OTP code.');
-      return;
+      setSuccessMessage('');
+      triggerWorkspaceTransition();
+      REGISTERED_EMAILS.push(cleanKeyEmail);
+      const roleToActivate = (verifiedUser.role || selectedRole || 'builder_admin') as UserRole;
+      setActiveRole(roleToActivate);
+      onEnterApp(roleToActivate);
+      await reloadTenantData();
+    } catch (err: any) {
+      logStep('auth.signup_otp_verify_error', { email: cleanKeyEmail, error: err?.message || String(err) }, 'WARN');
+      setIsLoading(false);
+      setOtpError(err?.message || 'Invalid or expired verification code. Please check your email inbox and enter the 6-digit OTP code.');
     }
-
-    setIsLoading(false);
-    REGISTERED_EMAILS.push(email.toLowerCase().trim());
-    setActiveRole(selectedRole);
-    onClose();
-    onEnterApp(selectedRole);
   };
 
   const handleResendOtp = async () => {
     setOtpError('');
     setOtpCode('');
+    setEmailError('');
+    setFallbackOtp('');
     setOtpResendTimer(60);
     try {
-      await apiService.sendSignupOtp(email.trim(), fullName.trim());
-      await resendSignupOtp(email.trim());
+      const isReset = mode === 'forgot_otp';
+      logStep('auth.resend_otp_request', { email: email.trim().toLowerCase(), isReset });
+      const res = await apiService.sendSignupOtp(email.trim(), fullName.trim(), isReset);
+      const sent = res?.email_sent !== false;
+      logStep('auth.resend_otp_result', { email: email.trim().toLowerCase(), emailSent: sent, emailError: res?.email_error || null });
+      setEmailSent(sent);
+      setEmailError(res?.email_error || res?.error || '');
+      setFallbackOtp(res?.fallback_otp ? String(res.fallback_otp) : '');
+      if (sent) {
+        setSuccessMessage('📧 A new 6-digit security OTP has been sent to your email inbox.');
+      } else {
+        setSuccessMessage('');
+      }
     } catch (err: any) {
       console.info('Resend OTP notice:', err?.message || err);
+      setOtpError(err?.message || 'Failed to resend OTP.');
     }
-    const newFallback = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(newFallback);
   };
 
   const handleForgotEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearAuthErrors();
     setOtpError('');
+    setEmailError('');
+    setFallbackOtp('');
+
+    const emailCheck = validateEmail(email, { required: true, label: 'Account Email' });
+    if (!emailCheck.valid) {
+      setAuthErrorType('EMAIL_NOT_FOUND');
+      setAuthErrorMessage(emailCheck.error || 'Please enter a valid email address.');
+      return;
+    }
+
     setIsLoading(true);
 
     const cleanEmail = email.trim().toLowerCase();
+    logStep('auth.forgot_password_request', { email: cleanEmail });
     const res = await apiService.forgotPassword(cleanEmail);
     setIsLoading(false);
 
     if (res && (res as any).success === false) {
       const errRes = res as any;
+      logStep('auth.forgot_password_rejected', { email: cleanEmail, status: errRes.status, error: errRes.error }, 'WARN');
       if (errRes.status === 404 || (errRes.error && errRes.error.includes('does not exist'))) {
         setAuthErrorType('EMAIL_NOT_FOUND');
         setAuthErrorMessage(`The entered email ID '${cleanEmail}' does not exist. Please check your email or create a new account.`);
@@ -275,12 +378,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    // OTP dispatched successfully!
+    const sent = (res as any)?.email_sent !== false;
+    logStep('auth.forgot_password_otp_sent', { email: cleanEmail, emailSent: sent, emailError: (res as any)?.email_error || null });
+    setEmailSent(sent);
+    setEmailError((res as any)?.email_error || '');
+    setFallbackOtp((res as any)?.fallback_otp ? String((res as any).fallback_otp) : '');
+    setSuccessMessage(sent ? `📧 Security OTP code sent! Please check your email inbox at ${cleanEmail}.` : '');
+    setOtpCode('');
     setMode('forgot_otp');
     setOtpResendTimer(60);
   };
 
-  const handleVerifyForgotOtp = (e: React.FormEvent) => {
+  const handleVerifyForgotOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setOtpError('');
 
@@ -291,12 +400,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
 
     setIsLoading(true);
-    setTimeout(() => {
+    const cleanEmail = email.trim().toLowerCase();
+    const emailCheck = validateEmail(cleanEmail, { required: true, label: 'Work Email' });
+    if (!emailCheck.valid) {
+      setAuthErrorType('EMAIL_NOT_FOUND');
+      setAuthErrorMessage(emailCheck.error || 'Please enter a valid email address.');
+      return;
+    }
+    logStep('auth.forgot_otp_verify_submit', { email: cleanEmail });
+
+    try {
+      const res = await apiService.verifySignupOtp(cleanEmail, entered, false);
+      if (res && (res.verified || res.status === 'success')) {
+        logStep('auth.forgot_otp_verified', { email: cleanEmail });
+        setIsLoading(false);
+        setSuccessMessage('✅ OTP code verified successfully! Please enter your new password.');
+        setMode('forgot_reset');
+        setPassword('');
+        setConfirmPassword('');
+        return;
+      }
+    } catch (err: any) {
+      logStep('auth.forgot_otp_verify_error', { email: cleanEmail, error: err?.message || String(err) }, 'WARN');
+      console.info('Verify forgot OTP notice:', err?.message || err);
       setIsLoading(false);
-      setMode('forgot_reset');
-      setPassword('');
-      setConfirmPassword('');
-    }, 400);
+      setOtpError(err?.message || 'Invalid or expired verification code. Please check your email inbox and enter the correct 6-digit OTP code.');
+      return;
+    }
+
+    logStep('auth.forgot_otp_invalid', { email: cleanEmail }, 'WARN');
+    setIsLoading(false);
+    setOtpError('Invalid or expired verification code. Please check your email inbox and enter the correct 6-digit OTP code.');
   };
 
   const handleResetPasswordSubmit = async (e: React.FormEvent) => {
@@ -310,15 +444,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setIsLoading(true);
     const cleanEmail = email.trim().toLowerCase();
+    const emailCheck = validateEmail(cleanEmail, { required: true, label: 'Work Email' });
+    if (!emailCheck.valid) {
+      setAuthErrorType('EMAIL_NOT_FOUND');
+      setAuthErrorMessage(emailCheck.error || 'Please enter a valid email address.');
+      return;
+    }
+    logStep('auth.password_reset_submit', { email: cleanEmail });
     const res = await apiService.resetPassword(cleanEmail, otpCode.trim(), password);
     setIsLoading(false);
 
     if (res && (res as any).success === false) {
+      logStep('auth.password_reset_failed', { email: cleanEmail, error: (res as any).error }, 'WARN');
       setOtpError((res as any).error || 'Failed to reset password. Please check your OTP code and try again.');
       return;
     }
 
-    setSuccessMessage(`Password reset successfully for ${cleanEmail}! Please sign in with your new password.`);
+    logStep('auth.password_reset_success', { email: cleanEmail });
+    setSuccessMessage(`🎉 Password reset successfully for ${cleanEmail}! Please sign in with your new password.`);
     setMode('login');
     setPassword('');
     setConfirmPassword('');
@@ -331,7 +474,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-black/70 dark:bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
       <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0a0f1d] text-slate-900 dark:text-white rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-6 relative my-auto">
-        
+
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -342,20 +485,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Header Branding */}
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
-            <Building2 className="w-5 h-5" />
-          </div>
+          <img
+            src="/favicon.png"
+            alt="PropOS Logo"
+            className="w-10 h-10 object-contain rounded-xl shadow-md shadow-blue-500/20 border border-slate-200 dark:border-slate-800"
+          />
           <div>
-            <h3 className="text-lg font-extrabold tracking-tight">PropSales AI OS</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Enterprise Developer Identity Portal</p>
+            <h3 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">PropOS</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Real Estate Sales Operating System</p>
           </div>
         </div>
 
-        {/* Success Banner */}
+        {/* Success / Status Alert Banner Popup */}
         {successMessage && (
-          <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{successMessage}</span>
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 space-y-1 animate-in fade-in shadow-sm">
+            <div className="flex items-center gap-2 font-extrabold text-xs text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
+              <span>System Notification</span>
+            </div>
+            <p className="text-xs font-semibold leading-snug">{successMessage}</p>
           </div>
         )}
 
@@ -438,7 +586,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
 
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              
+
               {/* Email Address */}
               <div>
                 <label className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
@@ -455,11 +603,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       clearAuthErrors();
                     }}
                     placeholder="builder@developer.com"
-                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${
-                      authErrorType === 'EMAIL_NOT_FOUND'
+                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${authErrorType === 'EMAIL_NOT_FOUND'
                         ? 'border-rose-500 focus:border-rose-500 ring-2 ring-rose-500/20'
                         : 'border-slate-200 dark:border-slate-800 focus:border-blue-500'
-                    }`}
+                      }`}
                   />
                 </div>
               </div>
@@ -492,11 +639,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       clearAuthErrors();
                     }}
                     placeholder="••••••••••••"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${
-                      authErrorType === 'INVALID_PASSWORD'
+                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${authErrorType === 'INVALID_PASSWORD'
                         ? 'border-purple-500 focus:border-purple-500 ring-2 ring-purple-500/20'
                         : 'border-slate-200 dark:border-slate-800 focus:border-blue-500'
-                    }`}
+                      }`}
                   />
                   <button
                     type="button"
@@ -512,7 +658,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 mt-2"
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75 transition-all mt-2"
               >
                 {isLoading ? (
                   <div className="flex items-center gap-2">
@@ -572,6 +718,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 >
                   <ArrowRight className="w-4 h-4" /> Sign In with {email}
                 </button>
+              </div>
+            )}
+
+            {authErrorType === 'INVALID_PASSWORD' && authErrorMessage && (
+              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5 animate-in fade-in">
+                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-rose-500" />
+                <div>
+                  <p className="font-extrabold text-sm text-rose-600 dark:text-rose-400">Registration Error</p>
+                  <p className="text-[11px] opacity-90 mt-0.5">{authErrorMessage}</p>
+                </div>
               </div>
             )}
 
@@ -674,11 +830,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${
-                      passwordMismatch
+                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${passwordMismatch
                         ? 'border-rose-500 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-800 focus:border-blue-500'
-                    }`}
+                      }`}
                   />
                   <button
                     type="button"
@@ -727,25 +882,61 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div className="space-y-1">
-              <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">Check Your Email Inbox</h4>
+              <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                {emailSent ? 'Check Your Email Inbox' : 'Verify Your Account'}
+              </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                A 6-digit security verification code has been sent to <strong>{email}</strong>.
+                {emailSent ? (
+                  <>A 6-digit security verification code has been sent to <strong>{email}</strong>.</>
+                ) : (
+                  <>Email delivery to <strong>{email}</strong> was blocked by Brevo IP security. Use the fallback code below or authorise your IP.</>
+                )}
               </p>
             </div>
 
-            {/* Clean Information Banner telling user to check email inbox for 6-digit OTP code */}
-            <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-medium space-y-1.5 text-left animate-in fade-in">
-              <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-extrabold text-[11px] uppercase tracking-wider">
-                <Mail className="w-3.5 h-3.5 shrink-0" />
-                <span>6-Digit Security OTP Dispatched</span>
+            {/* Email delivery status / Brevo IP notice / Dev fallback banner */}
+            {emailSent ? (
+              <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-medium space-y-1.5 text-left animate-in fade-in">
+                <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-extrabold text-[11px] uppercase tracking-wider">
+                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                  <span>6-Digit Security OTP Dispatched</span>
+                </div>
+                <p className="text-[12px] opacity-90 leading-relaxed">
+                  A 6-digit verification code email has been sent to <strong>{email}</strong> from <code>{ENV.SUPPORT_EMAIL}</code>.
+                </p>
+                <div className="pt-1.5 border-t border-blue-500/20 text-[11px] text-blue-600/80 dark:text-blue-300/80 font-medium">
+                  💡 <em>Check your inbox or spam folder for the 6-digit code.</em>
+                </div>
               </div>
-              <p className="text-[12px] opacity-90 leading-relaxed">
-                A 6-digit verification code email has been sent to <strong>{email}</strong> from <code>noreply@themistrai.com</code>.
-              </p>
-              <div className="pt-1.5 border-t border-blue-500/20 text-[11px] text-blue-600/80 dark:text-blue-300/80 font-medium">
-                💡 <em>Check your inbox or spam folder for the 6-digit code.</em>
+            ) : (
+              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium space-y-2 text-left animate-in fade-in">
+                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] uppercase tracking-wider">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Email Provider Delivery Blocked</span>
+                </div>
+                <p className="text-[11px] opacity-90 leading-relaxed break-words">
+                  {emailError || 'Brevo blocked the SMTP request from an unauthorised IP address.'}
+                </p>
+                {fallbackOtp && (
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-amber-500/30 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold">Dev Fallback OTP:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-base font-extrabold tracking-widest text-amber-400">{fallbackOtp}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpCode(fallbackOtp);
+                          setOtpError('');
+                        }}
+                        className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition"
+                      >
+                        Auto-Fill
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
             {/* Error Banner if invalid OTP entered */}
             {otpError && (
@@ -770,9 +961,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     setOtpError('');
                   }}
                   placeholder="• • • • • •"
-                  className={`w-full text-center tracking-[0.8em] font-mono text-2xl py-3 rounded-2xl bg-slate-50 dark:bg-[#060a14] border font-extrabold text-blue-600 dark:text-blue-400 focus:outline-none ${
-                    otpError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 dark:border-slate-800 focus:border-blue-500'
-                  }`}
+                  className={`w-full text-center tracking-[0.8em] font-mono text-2xl py-3 rounded-2xl bg-slate-50 dark:bg-[#060a14] border font-extrabold text-blue-600 dark:text-blue-400 focus:outline-none ${otpError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 dark:border-slate-800 focus:border-blue-500'
+                    }`}
                 />
               </div>
 
@@ -885,22 +1075,57 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div className="space-y-1">
-              <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">Verify Password Reset OTP</h4>
+              <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                {emailSent ? 'Verify Password Reset OTP' : 'Verify Password Reset Code'}
+              </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Enter the OTP code sent to <strong>{email}</strong>.
+                {emailSent ? (
+                  <>Enter the OTP code sent to <strong>{email}</strong>.</>
+                ) : (
+                  <>Email delivery to <strong>{email}</strong> was blocked by Brevo IP security. Use the fallback code below or authorise your IP.</>
+                )}
               </p>
             </div>
 
-            {/* Clean Notice Banner - NO CODE PRINTED ON SCREEN! */}
-            <div className="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-xs font-medium space-y-1 text-left animate-in fade-in">
-              <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400 font-extrabold text-[11px] uppercase tracking-wider">
-                <Mail className="w-3.5 h-3.5 shrink-0" />
-                <span>Password Reset OTP Sent</span>
+            {emailSent ? (
+              <div className="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-xs font-medium space-y-1 text-left animate-in fade-in">
+                <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400 font-extrabold text-[11px] uppercase tracking-wider">
+                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                  <span>Password Reset OTP Sent</span>
+                </div>
+                <p className="text-[12px] opacity-90">
+                  Please check your email inbox for the 6-digit password reset code sent to <strong>{email}</strong>.
+                </p>
               </div>
-              <p className="text-[12px] opacity-90">
-                Please check your email inbox for the 6-digit password reset code sent to <strong>{email}</strong>.
-              </p>
-            </div>
+            ) : (
+              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium space-y-2 text-left animate-in fade-in">
+                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-extrabold text-[11px] uppercase tracking-wider">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Email Provider Delivery Blocked</span>
+                </div>
+                <p className="text-[11px] opacity-90 leading-relaxed break-words">
+                  {emailError || 'Brevo blocked the SMTP request from an unauthorised IP address.'}
+                </p>
+                {fallbackOtp && (
+                  <div className="p-2.5 rounded-xl bg-slate-950/60 border border-amber-500/30 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold">Dev Fallback OTP:</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-base font-extrabold tracking-widest text-amber-400">{fallbackOtp}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpCode(fallbackOtp);
+                          setOtpError('');
+                        }}
+                        className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition"
+                      >
+                        Auto-Fill
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Error Banner if invalid OTP entered */}
             {otpError && (
@@ -922,9 +1147,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     setOtpError('');
                   }}
                   placeholder="• • • • • •"
-                  className={`w-full text-center tracking-[0.8em] font-mono text-2xl py-3 rounded-2xl bg-slate-50 dark:bg-[#060a14] border font-extrabold text-purple-600 dark:text-purple-400 focus:outline-none ${
-                    otpError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 dark:border-slate-800 focus:border-purple-500'
-                  }`}
+                  className={`w-full text-center tracking-[0.8em] font-mono text-2xl py-3 rounded-2xl bg-slate-50 dark:bg-[#060a14] border font-extrabold text-purple-600 dark:text-purple-400 focus:outline-none ${otpError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-slate-300 dark:border-slate-800 focus:border-purple-500'
+                    }`}
                 />
               </div>
 
@@ -1005,11 +1229,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter new password"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${
-                      isResetMismatch
+                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#060a14] text-xs font-bold text-slate-900 dark:text-white focus:outline-none ${isResetMismatch
                         ? 'border-rose-500 focus:border-rose-500'
                         : 'border-slate-200 dark:border-slate-800 focus:border-blue-500'
-                    }`}
+                      }`}
                   />
                   <button
                     type="button"
@@ -1039,6 +1262,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
       </div>
+
+      <WorkspaceTransitionOverlay
+        isOpen={isTransitioning}
+        tenantName={activeTenant?.name || companyName || 'Builder Workspace'}
+        onComplete={() => {
+          setIsTransitioning(false);
+          onClose();
+          onEnterApp(selectedRole || 'builder_admin');
+        }}
+      />
     </div>
   );
 };

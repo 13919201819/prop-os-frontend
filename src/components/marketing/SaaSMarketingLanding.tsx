@@ -5,29 +5,52 @@ import {
   CalendarCheck,
   ArrowRight,
   CheckCircle2,
+  CheckCircle,
   Bot,
   Sun,
   Moon,
-  Flame,
   FileText,
+  FileSearch,
   Mail,
   Phone,
   Clock,
   Send,
   MessageSquare,
-  Menu
+  Menu,
+  Globe,
+  ChevronDown,
+  Zap,
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useLanguage, SUPPORTED_LANGUAGES } from '../../context/LanguageContext';
 import { Footer } from '../layout/Footer';
 import { LegalModalType } from '../legal/LegalModals';
 import { AuthModal } from '../auth/AuthModal';
+import { MoltenMetal } from '../ui/MoltenMetal';
+import { BorderGlow } from '../ui/BorderGlow';
+import { UserRole } from '../../types';
+import { validateEmail, validatePhone, sanitizePhoneInput, blockNonPhoneKeyDown } from '../../lib/validators';
 
 export const SaaSMarketingLanding: React.FC<{
-  onEnterApp: (role: 'builder_admin' | 'super_admin' | 'sales_exec' | 'buyer') => void;
+  onEnterApp: (role: UserRole) => void;
   onOpenLegalModal: (type: LegalModalType) => void;
   cookieConsent: 'accepted' | 'declined' | null;
 }> = ({ onEnterApp, onOpenLegalModal, cookieConsent }) => {
   const { darkMode, toggleDarkMode, openPaymentModal } = useApp();
+  const {
+    currentLanguage,
+    setLanguage,
+    t,
+    activeLanguageObj,
+    detectedCountry,
+    showAutoDetectToast,
+    dismissAutoDetectToast,
+    isAutoDetected
+  } = useLanguage();
+
+  const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [authModal, setAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
 
@@ -41,8 +64,21 @@ export const SaaSMarketingLanding: React.FC<{
     message: ''
   });
 
+  const [contactValidationError, setContactValidationError] = useState<string | null>(null);
+
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setContactValidationError(null);
+    const emailRes = validateEmail(contactForm.email, { required: true, label: 'Work email' });
+    if (!emailRes.valid) {
+      setContactValidationError(emailRes.error || 'Please enter a valid work email address.');
+      return;
+    }
+    const phoneRes = validatePhone(contactForm.phone, { required: true, label: 'Phone number' });
+    if (!phoneRes.valid) {
+      setContactValidationError(phoneRes.error || 'Please enter a valid 10-digit phone number.');
+      return;
+    }
     setContactSubmitted(true);
     setTimeout(() => {
       setContactSubmitted(false);
@@ -56,636 +92,1189 @@ export const SaaSMarketingLanding: React.FC<{
       });
     }, 5000);
   };
-  const [selectedRole, setSelectedRole] = useState<'builder_admin' | 'sales_exec' | 'super_admin'>('builder_admin');
 
+  const [selectedRole, setSelectedRole] = useState<'builder_admin' | 'sales_exec' | 'super_admin'>('builder_admin');
   const [activeTab, setActiveTab] = useState<'leads' | 'brochure' | 'voice' | 'booking'>('leads');
 
-  const handleAuthSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthModal(false);
-    onEnterApp(selectedRole);
+  const handleOpenBuyerWidget = () => {
+    if (typeof window !== 'undefined') {
+      const url = `${window.location.origin}${window.location.pathname}?role=buyer`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const timelineSteps: Array<{
+    id: 'brochure' | 'voice' | 'leads' | 'booking';
+    number: string;
+    title: string;
+    description: string;
+    badge: string;
+  }> = [
+    {
+      id: 'brochure',
+      number: '01',
+      title: 'Instant PDF Document Reader',
+      description: 'Ingests masterplans, floorplans & price slabs; answers buyer queries with exact PDF brochure citations.',
+      badge: 'Step 1 • Document RAG'
+    },
+    {
+      id: 'voice',
+      number: '02',
+      title: '24×7 Voice & Web AI Executive',
+      description: 'Engages buyers off-hours via phone calls & web chat with instant bank loan & project answers (<1.2s response).',
+      badge: 'Step 2 • Voice AI'
+    },
+    {
+      id: 'leads',
+      number: '03',
+      title: 'AI Lead Priority Engine',
+      description: 'Scores buyer intent automatically, classifying budget & unit requirements into 🔥 Hot / 🟠 Warm priority tiers.',
+      badge: 'Step 3 • Lead Scoring'
+    },
+    {
+      id: 'booking',
+      number: '04',
+      title: 'Automated Site Visit Escort',
+      description: 'Coordinates model flat walkthrough appointments directly into sales executive calendars with automated WhatsApp confirmations.',
+      badge: 'Step 4 • Visit Escort'
+    }
+  ];
+
+  const stepOrder: Array<'brochure' | 'voice' | 'leads' | 'booking'> = ['brochure', 'voice', 'leads', 'booking'];
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white transition-colors duration-300">
-      
-      {/* Top Header Navigation */}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800/80 px-4 sm:px-6 py-4 transition-colors">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          
-          {/* Logo */}
-          <div className="flex items-center gap-3 cursor-pointer">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-400 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
-              <Building2 className="w-5 h-5" />
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-600 selection:text-white transition-colors duration-300 relative">
+
+      {/* Floating Top Header Navigation */}
+      <div className="fixed top-2 left-0 right-0 z-50 px-4 sm:px-6 pt-1 pointer-events-none">
+        <header className="max-w-6xl mx-auto bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 rounded-2xl shadow-2xl shadow-blue-500/10 px-4 sm:px-6 py-3 transition-all duration-300 pointer-events-auto">
+          <div className="flex items-center justify-between gap-4">
+
+            {/* Logo */}
+            <div className="flex items-center gap-3 cursor-pointer notranslate" translate="no">
+              <img
+                src={darkMode ? '/logo-dark.png' : '/logo-light.png'}
+                alt="PropOS Logo"
+                className="h-8 sm:h-10 object-contain transition-all duration-300"
+              />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">PropSales</span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30">AI OS</span>
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">For Real Estate Developers</p>
-            </div>
-          </div>
 
-          {/* Header Navigation Items */}
-          <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <a href="#features" className="hover:text-slate-900 dark:hover:text-white transition">Features</a>
-            <a href="#capabilities" className="hover:text-slate-900 dark:hover:text-white transition">Capabilities</a>
-            <a href="#roi" className="hover:text-slate-900 dark:hover:text-white transition">AI OS Command</a>
-            <a href="#solutions" className="hover:text-slate-900 dark:hover:text-white transition">Solutions</a>
-            <a href="#pricing" className="hover:text-slate-900 dark:hover:text-white transition">Pricing</a>
-            <a href="#contact" className="hover:text-slate-900 dark:hover:text-white transition">Contact</a>
-          </nav>
-
-          {/* Right Header Controls */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              onClick={toggleDarkMode}
-              title={`Switch to ${darkMode ? 'Light' : 'Dark'} Mode`}
-              className="p-2 sm:p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800 text-amber-500 dark:text-amber-400 transition flex items-center justify-center shadow-xs"
-            >
-              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
-            </button>
-
-            <button
-              onClick={() => { setAuthMode('login'); setAuthModal(true); }}
-              className="hidden sm:inline-block px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
-            >
-              Builder Login
-            </button>
-            
-            <button
-              onClick={() => { setAuthMode('signup'); setAuthModal(true); }}
-              className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs transition shadow-xl shadow-blue-600/25 flex items-center gap-1.5"
-            >
-              Sign Up <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-
-            {/* Mobile Hamburger Toggle */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-          </div>
-
-        </div>
-
-        {/* Mobile Header Nav Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden pt-4 pb-2 space-y-3 border-t border-slate-200 dark:border-slate-800 mt-3 animate-in slide-in-from-top-2">
-            <nav className="flex flex-col space-y-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-              <a href="#features" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900">Features</a>
-              <a href="#capabilities" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900">Capabilities</a>
-              <a href="#roi" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900">AI OS Command</a>
-              <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900">Pricing</a>
-              <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900">Contact</a>
+            {/* Header Navigation Items */}
+            <nav className="hidden md:flex items-center gap-7 text-xs font-bold text-slate-600 dark:text-slate-300">
+              <a href="#features" className="hover:text-blue-600 dark:hover:text-white transition">
+                {t('nav_features', 'Features')}
+              </a>
+              <a href="#capabilities" className="hover:text-blue-600 dark:hover:text-white transition">
+                {t('nav_capabilities', 'Capabilities')}
+              </a>
+              <a href="#roi" className="hover:text-blue-600 dark:hover:text-white transition">
+                {t('nav_command', 'AI OS Command')}
+              </a>
+              <a href="#pricing" className="hover:text-blue-600 dark:hover:text-white transition">
+                {t('nav_pricing', 'Pricing')}
+              </a>
+              <a href="#contact" className="hover:text-blue-600 dark:hover:text-white transition">
+                {t('nav_contact', 'Contact')}
+              </a>
             </nav>
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+
+            {/* Right Header Controls */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              {/* Language Selector */}
+              <div className="relative">
+                <button
+                  onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-750 transition"
+                >
+                  <Globe className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                  <img
+                    src={SUPPORTED_LANGUAGES.find(l => l.code === currentLanguage)?.flagUrl || '/flags/gb.png'}
+                    alt={currentLanguage}
+                    className="w-4 h-3 object-cover rounded-2xs border border-slate-300 dark:border-slate-700 shrink-0"
+                  />
+                  <span className="hidden sm:inline-block uppercase font-bold">{currentLanguage}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+
+                {langDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-2 z-50 animate-in fade-in">
+                    <div className="px-3 py-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
+                      Select Language ({SUPPORTED_LANGUAGES.length})
+                    </div>
+                    <div
+                      className="max-h-64 overflow-y-auto overscroll-contain custom-scrollbar"
+                      data-lenis-prevent={true}
+                      data-lenis-prevent-touch={true}
+                    >
+                      {SUPPORTED_LANGUAGES.map((lang) => (
+                        <button
+                          key={lang.code}
+                          onClick={() => {
+                            setLanguage(lang.code);
+                            setLangDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/40 transition ${
+                            currentLanguage === lang.code
+                              ? 'text-blue-600 dark:text-blue-400 bg-blue-50/60 dark:bg-blue-950/20 font-bold'
+                              : 'text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={lang.flagUrl}
+                              alt={lang.name}
+                              className="w-4.5 h-3 object-cover rounded-2xs border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0"
+                            />
+                            <span>{lang.nativeName}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 uppercase">{lang.code}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <button
-                onClick={() => { setMobileMenuOpen(false); setAuthMode('login'); setAuthModal(true); }}
-                className="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-slate-850 text-xs font-bold text-slate-800 dark:text-slate-200"
+                onClick={toggleDarkMode}
+                title={`Switch to ${darkMode ? 'Light' : 'Dark'} Mode`}
+                className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 hover:bg-slate-200 dark:hover:bg-slate-750 text-amber-500 dark:text-amber-400 transition flex items-center justify-center shadow-xs"
               >
-                Builder Login
+                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+              </button>
+
+              <button
+                onClick={() => { setAuthMode('login'); setAuthModal(true); }}
+                className="hidden sm:inline-block px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer"
+              >
+                {t('btn_builder_login', 'Builder Login')}
+              </button>
+
+              <button
+                onClick={() => { setAuthMode('signup'); setAuthModal(true); }}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition border border-blue-400/20 shadow-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                {t('btn_signup', 'Sign Up')} <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Mobile Hamburger Toggle */}
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              >
+                <Menu className="w-4 h-4" />
               </button>
             </div>
-          </div>
-        )}
-      </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-16 pb-20 px-6">
+          </div>
+
+          {/* Mobile Header Nav Drawer */}
+          {mobileMenuOpen && (
+            <div className="md:hidden pt-4 pb-2 space-y-3 border-t border-slate-200 dark:border-slate-800/80 mt-3 animate-in slide-in-from-top-2">
+              <nav className="flex flex-col space-y-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <a href="#features" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Features</a>
+                <a href="#capabilities" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Capabilities</a>
+                <a href="#roi" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">AI OS Command</a>
+                <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Pricing</a>
+                <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Contact</a>
+              </nav>
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+                <button
+                  onClick={() => { setMobileMenuOpen(false); setAuthMode('login'); setAuthModal(true); }}
+                  className="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200"
+                >
+                  Builder Login
+                </button>
+              </div>
+            </div>
+          )}
+        </header>
+      </div>
+
+      {/* Hero Section with MoltenMetal WebGL Shader */}
+      <section id="hero" className="relative overflow-hidden min-h-screen flex items-center justify-center pt-24 pb-16 px-4 sm:px-6">
+        <div className="absolute inset-0 z-0 pointer-events-none opacity-30 dark:opacity-60 overflow-hidden mix-blend-screen dark:mix-blend-normal">
+          <MoltenMetal
+            color1="#5227FF"
+            color2="#0032ee"
+            color3="#FFFFFF"
+            speed={0.35}
+            scale={4}
+            detail={3}
+            glow={1.6}
+            coreSize={0.1}
+            swirl={1}
+            fold={-0.2}
+            blackPoint={0.05}
+            brightness={1.3}
+            colorMode="molten"
+            grain={true}
+            grainIntensity={0.05}
+            opacity={1}
+          />
+        </div>
+
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-gradient-to-tr from-blue-600/20 via-indigo-600/10 to-transparent blur-3xl pointer-events-none rounded-full"></div>
 
-        <div className="max-w-7xl mx-auto space-y-10 relative z-10 text-center">
-          
-          {/* Top Pill Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm mx-auto">
-            <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
-            <span>24×7 Digital Sales Executive Operating System</span>
-          </div>
+        <div className="max-w-4xl mx-auto relative z-10 w-full my-auto">
+          <div className="flex flex-col items-center justify-center text-center space-y-6 sm:space-y-8 my-auto">
 
-          {/* Headline (Strictly 2 lines maximum) */}
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15] max-w-5xl mx-auto">
-            <span>An AI Sales Operating System for</span>
-            <br />
-            <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500 dark:from-blue-400 dark:via-sky-300 dark:to-indigo-400 bg-clip-text text-transparent">Real Estate Developers.</span>
-          </h1>
+            {/* Top Pill Badge */}
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
+              <span>{t('tagline_sub', '24×7 Digital Sales Executive Operating System')}</span>
+            </div>
 
-          {/* Subtitle */}
-          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-normal leading-relaxed">
-            Answer buyer queries instantly from project PDF brochures, score hot buyer leads automatically, engage with 24×7 AI voice calls, and schedule site visits around the clock.
-          </p>
+            {/* Headline */}
+            <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15] max-w-4xl mx-auto">
+              <span>{t('landing_tagline', 'An AI Sales Operating System for Real Estate Developers')}</span>
+            </h1>
 
-          {/* Hero Action Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <button
-              onClick={() => { setAuthMode('signup'); setAuthModal(true); }}
-              className="px-7 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs transition shadow-2xl shadow-blue-500/30 flex items-center gap-2"
-            >
-              Start 14-Day Builder Trial <ArrowRight className="w-4 h-4" />
-            </button>
-            
-            <button
-              onClick={() => onEnterApp('buyer')}
-              className="px-7 py-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-850 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 font-bold text-xs transition flex items-center gap-2 shadow-sm"
-            >
-              <Bot className="w-4 h-4 text-amber-500" /> Experience Buyer AI Widget
-            </button>
-          </div>
-
-          {/* Interactive AI OS Command Section (Matching Screenshot Exactly) */}
-          <div id="roi" className="relative pt-8 max-w-5xl mx-auto text-left">
-            {/* Main Showcase Container */}
-            <div className="rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-6">
-              
-              {/* Showcase Header Controls */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800/80">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-rose-500/80"></span>
-                    <span className="w-3 h-3 rounded-full bg-amber-500/80"></span>
-                    <span className="w-3 h-3 rounded-full bg-emerald-500/80"></span>
-                  </div>
-                  <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 pl-2">
-                    <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Prestige Grand Pinnacle's AI OS Command
-                  </span>
-                </div>
-
-                {/* Pill Navigation Tabs */}
-                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#060a14] border border-slate-200 dark:border-slate-800 text-xs">
-                  <button
-                    onClick={() => setActiveTab('leads')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition ${
-                      activeTab === 'leads' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    AI Lead Stream
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('brochure')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition ${
-                      activeTab === 'brochure' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Brochure RAG Index
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('voice')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition ${
-                      activeTab === 'voice' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    24×7 Voice AI
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('booking')}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition ${
-                      activeTab === 'booking' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Site Visit Engine
-                  </button>
-                </div>
-              </div>
-
-              {/* Dynamic OS Content Stream */}
-              {activeTab === 'leads' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1628] border border-slate-200 dark:border-slate-800/80 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-extrabold text-slate-900 dark:text-white">Ananya Gupta</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">🔥 HOT</span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Looking for 3 BHK in Tower A with pool view. Budget: ₹1.20Cr - ₹1.50Cr.</p>
-                    <div className="pt-2 text-[11px] font-semibold text-blue-600 dark:text-blue-400 flex items-center justify-between">
-                      <span>Score: 94/100</span>
-                      <span>Assigned: Rohan Sharma</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1628] border border-slate-200 dark:border-slate-800/80 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-extrabold text-slate-900 dark:text-white">Rajesh Kumar Mehta</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20">🟠 WARM</span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Interested in 2 BHK rental yield investment. Budget: ₹80L - ₹95L.</p>
-                    <div className="pt-2 text-[11px] font-semibold text-blue-600 dark:text-blue-400 flex items-center justify-between">
-                      <span>Score: 78/100</span>
-                      <span>Assigned: Rohan Sharma</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0e1628] border border-slate-200 dark:border-slate-800/80 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-extrabold text-slate-900 dark:text-white">Priya Sundaram</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">🔥 HOT</span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">4 BHK Sky Duplex enquiry. Wants HDFC bank loan assistance.</p>
-                    <div className="pt-2 text-[11px] font-semibold text-blue-600 dark:text-blue-400 flex items-center justify-between">
-                      <span>Score: 96/100</span>
-                      <span>Assigned: Vikram Singh</span>
-                    </div>
-                  </div>
-                </div>
+            {/* Subtitle */}
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed">
+              {t(
+                'landing_sub',
+                'Answer buyer queries instantly from project PDF brochures, score hot buyer leads automatically, engage with 24×7 AI voice calls, and schedule site visits around the clock.'
               )}
+            </p>
 
-              {activeTab === 'brochure' && (
-                <div className="p-6 rounded-2xl bg-slate-50 dark:bg-[#0e1628] border border-slate-200 dark:border-slate-800 space-y-4">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Active RAG Document Embeddings (4 PDF Brochures Indexed)
-                    </span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">100% Vectorized</span>
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200">Prestige_Masterplan.pdf</div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200">Tower_A_Floorplans.pdf</div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200">Price_Slabs_2026.pdf</div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200">RERA_Approval_Cert.pdf</div>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'voice' && (
-                <div className="p-6 rounded-2xl bg-slate-50 dark:bg-[#0e1628] border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <span className="text-xs font-bold text-amber-500 dark:text-amber-400">24×7 Voice Sales Executive Active</span>
-                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">Active Call with Buyer: "Is bank loan approval available from SBI?"</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">AI Response: "Yes, Prestige Grand Pinnacle is pre-approved by SBI, HDFC, and ICICI Bank with 80% LTV."</p>
-                  </div>
-                  <div className="flex items-center gap-1 h-8 px-4">
-                    <span className="w-1.5 bg-blue-500 rounded-full animate-wave-1"></span>
-                    <span className="w-1.5 bg-blue-500 rounded-full animate-wave-2"></span>
-                    <span className="w-1.5 bg-blue-500 rounded-full animate-wave-3"></span>
-                    <span className="w-1.5 bg-blue-500 rounded-full animate-wave-4"></span>
-                    <span className="w-1.5 bg-blue-500 rounded-full animate-wave-5"></span>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'booking' && (
-                <div className="p-6 rounded-2xl bg-slate-50 dark:bg-[#0e1628] border border-slate-200 dark:border-slate-800 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-slate-900 dark:text-white">Automated Site Visit Escort Calendar</span>
-                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">2 Confirmed Visits Today</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700 dark:text-slate-300">
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#070b14] border border-slate-200 dark:border-slate-800">
-                      <strong className="text-slate-900 dark:text-white">Ananya Gupta</strong> • Aug 3rd @ 3:00 PM • Escort: Rohan Sharma
-                    </div>
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#070b14] border border-slate-200 dark:border-slate-800">
-                      <strong className="text-slate-900 dark:text-white">Priya Sundaram</strong> • Aug 4th @ 11:30 AM • Escort: Vikram Singh
-                    </div>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* Key Developer Impact & ROI Metrics Section (Clean 4 Cards Only, NO divider lines) */}
-      <section className="py-8 px-6">
-        <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-left">
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-              <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400">3.4×</div>
-              <p className="text-xs font-bold text-slate-900 dark:text-white">Faster Lead Response</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Instant PDF brochure RAG vector search answers buyer queries in seconds.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-              <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">92%</div>
-              <p className="text-xs font-bold text-slate-900 dark:text-white">Hot Lead Qualification</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Automatic buyer intent scoring (1-100) routes high-value prospects instantly.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-              <div className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">24×7</div>
-              <p className="text-xs font-bold text-slate-900 dark:text-white">Voice AI Availability</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Simultaneous Voice AI agents handle late-night buyer calls & FAQs.</p>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-              <div className="text-3xl font-extrabold text-amber-500 dark:text-amber-400">100%</div>
-              <p className="text-xs font-bold text-slate-900 dark:text-white">Site Visit Automation</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Direct integration into sales exec calendars for site visit escorts.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Trusted Builders Banner (NO divider lines) */}
-      <section className="py-8 text-center space-y-4">
-        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-          Powering Sales for Leading Residential Developers
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-10 opacity-75 text-slate-700 dark:text-slate-400 font-bold text-sm">
-          <span>DLF Urban Developers</span>
-          <span>Prestige Group</span>
-          <span>Sobha Developers</span>
-          <span>Brigade Group</span>
-          <span>Godrej Properties</span>
-        </div>
-      </section>
-
-      {/* Pricing Section */}
-      <section id="pricing" className="py-24 px-6 bg-slate-100/50 dark:bg-[#070b14] border-t border-slate-200 dark:border-slate-800/80">
-        <div className="max-w-6xl mx-auto space-y-12 text-center">
-          <div className="space-y-3">
-            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Predictable Developer SaaS Tiers</span>
-            <h2 className="text-3xl sm:text-5xl font-extrabold text-slate-900 dark:text-white">Choose Your Builder Growth Plan</h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-left">
-            {/* Starter */}
-            <div className="p-8 rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 space-y-6 flex flex-col justify-between shadow-sm">
-              <div className="space-y-4">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Starter Plan</span>
-                <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">₹24,999 <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/ month</span></h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Ideal for single luxury residential towers.</p>
-                <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 pt-2">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> 1 Active Project</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> Up to 1,000 AI Conversations/mo</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> RAG Brochure PDF Indexer</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> Site Visit Booking Workflow</li>
-                </ul>
-              </div>
+            {/* Hero Action Buttons */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-3 w-full sm:w-auto max-w-md sm:max-w-none mx-auto">
               <button
-                onClick={() => openPaymentModal('starter')}
-                className="w-full py-3 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs shadow-md transition"
+                onClick={() => { setAuthMode('signup'); setAuthModal(true); }}
+                className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm tracking-wide shadow-md shadow-blue-900/20 border border-blue-400/20 transition cursor-pointer flex items-center justify-center gap-2"
               >
-                Choose Starter Plan & Pay
+                {t('btn_trial', 'Start 14-Day Builder Trial')} <ArrowRight className="w-4 h-4" />
               </button>
-            </div>
 
-            {/* Growth */}
-            <div className="p-8 rounded-3xl bg-white dark:bg-[#0b1328] border-2 border-blue-500 shadow-2xl shadow-blue-500/20 space-y-6 flex flex-col justify-between relative">
-              <span className="absolute -top-3 right-6 px-3 py-1 rounded-full bg-blue-600 text-white text-[10px] font-bold uppercase tracking-wider">Most Popular</span>
-              <div className="space-y-4">
-                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase">Growth Plan</span>
-                <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">₹49,999 <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/ month</span></h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300">Perfect for multi-phase townships & developers.</p>
-                <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-200 pt-2">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> 5 Active Projects</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> Up to 5,000 AI Conversations/mo</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> 24×7 Voice AI Agent</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> AI Lead Scoring (Hot/Warm/Cold)</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> Sales Exec Lead Assignment</li>
-                </ul>
-              </div>
               <button
-                onClick={() => openPaymentModal('growth')}
-                className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs shadow-lg shadow-blue-500/30 transition"
+                onClick={handleOpenBuyerWidget}
+                className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 hover:border-slate-600 font-semibold text-xs sm:text-sm transition cursor-pointer shadow-xs flex items-center justify-center gap-2"
               >
-                Start Growth Plan & Pay
-              </button>
-            </div>
-
-            {/* Enterprise */}
-            <div className="p-8 rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 space-y-6 flex flex-col justify-between shadow-sm">
-              <div className="space-y-4">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase">Enterprise</span>
-                <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">Custom Tier</h3>
-                <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 pt-2">
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> Unlimited Projects & Leads</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> Custom CRM Integration (Salesforce)</li>
-                  <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> Dedicated Account Manager</li>
-                </ul>
-              </div>
-              <button
-                onClick={() => openPaymentModal('enterprise')}
-                className="w-full py-3 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs text-center block transition"
-              >
-                Checkout Enterprise Tier
+                <Bot className="w-4 h-4 text-amber-500" /> {t('btn_experience_buyer', 'Experience Buyer AI Widget')}
               </button>
             </div>
 
           </div>
         </div>
+
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-slate-100/50 to-slate-100 dark:via-[#070c18]/60 dark:to-[#070c18] pointer-events-none z-10"></div>
       </section>
 
-      {/* Dedicated Contact Us Section */}
-      <section id="contact" className="py-20 px-6 bg-slate-100/50 dark:bg-[#070b16] border-t border-slate-200 dark:border-slate-800/80 transition-colors">
-        <div className="max-w-7xl mx-auto space-y-12">
-          
-          {/* Header */}
+      {/* Interactive Platform Showcase */}
+      <section id="roi" className="py-20 sm:py-28 px-4 sm:px-6 bg-slate-100 dark:bg-[#070c18] relative z-20 overflow-hidden">
+        <div className="max-w-6xl mx-auto space-y-12">
+
           <div className="text-center space-y-4 max-w-3xl mx-auto">
-            <span className="px-3.5 py-1 rounded-full text-xs font-bold bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30 uppercase tracking-wider">
-              Get In Touch
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Talk to Our Enterprise Real Estate AI Team
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
+              <span>Interactive Platform Showcase</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+              How PropOS Powers Your Real Estate Sales Engine
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              Have questions about multi-tenant deployments, custom CRM integrations, or AI voice executive training? Our team is available 24×7.
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed">
+              Step through the 4-stage AI sales timeline to see how PropOS ingests brochures, engages buyers 24×7, scores lead priority, and schedules site visits.
             </p>
           </div>
 
-          {/* Grid Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            
-            {/* Left Card: Office & Support Info */}
-            <div className="lg:col-span-5 flex flex-col">
-              <div className="p-8 rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-xl flex flex-col justify-between h-full space-y-6">
-                
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <h3 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                      <Building2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                      PropSales AI Headquarters
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Powering real estate developer sales teams across India, UAE, and Southeast Asia.
-                    </p>
-                  </div>
 
-                  <div className="space-y-5 text-xs">
-                    
-                    <div className="flex items-start gap-3.5">
-                      <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-slate-900 dark:text-white">Direct Email Inquiries</h4>
-                        <a href="mailto:sales@propsales.ai" className="text-blue-600 dark:text-blue-400 hover:underline font-semibold mt-0.5 block">
-                          sales@propsales.ai
-                        </a>
-                        <p className="text-[10px] text-slate-400">Guaranteed response within 2 hours</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3.5">
-                      <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40">
-                        <Phone className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-slate-900 dark:text-white">Developer Hotline</h4>
-                        <a href="tel:+918007767253" className="text-slate-700 dark:text-slate-200 font-semibold mt-0.5 block">
-                          +91 (800) 776-7253 / +91 (040) 4892-1000
-                        </a>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3.5">
-                      <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/40">
-                        <Clock className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-slate-900 dark:text-white">Support Operating Hours</h4>
-                        <p className="text-slate-500 dark:text-slate-400 mt-0.5">24×7 AI Virtual Agent Online • Mon-Sat 9:00 AM - 8:00 PM IST Enterprise Staff</p>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs mt-auto">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Need immediate AI demo?</span>
-                  <button
-                    onClick={() => onEnterApp('buyer')}
-                    className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] shadow-sm"
+            {/* Left 4-Step Timeline Selector */}
+            <div className="lg:col-span-5 flex flex-col justify-between space-y-3.5">
+              {timelineSteps.map((step) => {
+                const isActive = activeTab === step.id;
+                return (
+                  <BorderGlow
+                    key={step.id}
+                    borderRadius={16}
+                    colors={isActive ? ['#3b82f6', '#60a5fa', '#38bdf8'] : ['#818cf8', '#c084fc', '#38bdf8']}
+                    backgroundColor={darkMode ? (isActive ? '#0d1424' : '#080d1a') : (isActive ? '#eff6ff' : '#ffffff')}
+                    glowIntensity={isActive ? 1.2 : 0.8}
                   >
-                    Test Live AI Buyer Assistant
-                  </button>
-                </div>
-
-              </div>
-            </div>
-
-            {/* Right Card: Interactive Contact Form */}
-            <div className="lg:col-span-7 flex flex-col">
-              <div className="p-8 rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-xl flex flex-col justify-between h-full space-y-6">
-                
-                <div className="space-y-1">
-                  <h3 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                    Send Us a Message
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Fill out your details and our team will get back to you immediately.</p>
-                </div>
-
-                {contactSubmitted ? (
-                  <div className="p-8 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-3">
-                    <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/30">
-                      <CheckCircle2 className="w-6 h-6" />
-                    </div>
-                    <h4 className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">Message Received!</h4>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-                      Thank you for contacting PropSales AI. An Enterprise Solutions Architect will reach out to <strong>{contactForm.email || 'your email'}</strong> shortly.
-                    </p>
-                  </div>
-                ) : (
-                  <form onSubmit={handleContactSubmit} className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Full Name *</label>
-                        <input
-                          type="text"
-                          required
-                          value={contactForm.name}
-                          onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
-                          placeholder="e.g. Rajesh Sharma"
-                          className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Work Email *</label>
-                        <input
-                          type="email"
-                          required
-                          value={contactForm.email}
-                          onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                          placeholder="rajesh@developergroup.com"
-                          className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Phone Number *</label>
-                        <input
-                          type="tel"
-                          required
-                          value={contactForm.phone}
-                          onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                          placeholder="+91 98765 43210"
-                          className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Developer / Company Name</label>
-                        <input
-                          type="text"
-                          value={contactForm.company}
-                          onChange={(e) => setContactForm({ ...contactForm, company: e.target.value })}
-                          placeholder="e.g. Apex Realty Developers"
-                          className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Active Real Estate Project Scale</label>
-                      <select
-                        value={contactForm.projectScale}
-                        onChange={(e) => setContactForm({ ...contactForm, projectScale: e.target.value })}
-                        className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                      >
-                        <option value="1-2 Projects">1-2 Active Projects</option>
-                        <option value="3-5 Projects">3-5 Multi-Phase Projects</option>
-                        <option value="Pan-National Enterprise">Pan-National Enterprise Group (5+ Projects)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">How can we help? *</label>
-                      <textarea
-                        required
-                        rows={4}
-                        value={contactForm.message}
-                        onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
-                        placeholder="Tell us about your project sales volume, CRM integration needs, or custom AI requirements..."
-                        className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 resize-none"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs transition shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 cursor-pointer"
+                    <div
+                      onClick={() => setActiveTab(step.id)}
+                      className={`group cursor-pointer p-5 transition-all duration-300 relative text-left h-full ${
+                        isActive ? 'opacity-100' : 'opacity-75 hover:opacity-100'
+                      }`}
                     >
-                      <Send className="w-4 h-4" /> Send Inquiry to Sales Team
-                    </button>
-                  </form>
-                )}
-
-              </div>
+                      <div
+                        className={`absolute top-0 left-0 bottom-0 w-1.5 transition-colors duration-300 ${
+                          isActive ? 'bg-blue-600 dark:bg-blue-500' : 'bg-transparent'
+                        }`}
+                      />
+                      <div className="flex items-start gap-4">
+                        <div
+                          className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 transition-all duration-300 ${
+                            isActive
+                              ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30 scale-105'
+                              : 'bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white'
+                          }`}
+                        >
+                          {step.number}
+                        </div>
+                        <div className="space-y-1 flex-1">
+                          <div className="flex items-center justify-between">
+                            <h3
+                              className={`text-sm sm:text-base font-extrabold transition-colors ${
+                                isActive ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {step.title}
+                            </h3>
+                            {isActive && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">
+                            {step.description}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </BorderGlow>
+                );
+              })}
             </div>
 
+            {/* Right Interactive Live Simulation Panel */}
+            <div className="lg:col-span-7 flex flex-col">
+              <BorderGlow
+                borderRadius={24}
+                colors={['#38bdf8', '#818cf8', '#c084fc']}
+                backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}
+                className="h-full"
+              >
+                <div className="overflow-hidden text-left flex flex-col justify-between h-full min-h-[460px]">
+
+                  {/* Simulation Top Chrome */}
+                  <div className="flex items-center justify-between p-4 sm:p-5 bg-slate-50 dark:bg-[#080d1a] border-b border-slate-200 dark:border-slate-800 rounded-t-[22px]">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="w-3 h-3 rounded-full bg-rose-500"></span>
+                        <span className="w-3 h-3 rounded-full bg-amber-500"></span>
+                        <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
+                      </div>
+                      <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2 pl-2">
+                        <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        Prestige Grand Pinnacle • Live AI Demo
+                      </span>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1 shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> LIVE SIMULATION
+                    </span>
+                  </div>
+
+                  {/* Simulation Body */}
+                  <div className="p-6 sm:p-8 flex-1 flex flex-col justify-center">
+                    {activeTab === 'brochure' && (
+                      <div className="space-y-5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" /> Vector Indexed PDF Knowledge Base (4 Files Active)
+                          </span>
+                          <span className="text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 text-[11px]">
+                            100% Vector Indexed
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-red-500 shrink-0" />
+                            <span className="truncate">Prestige_Masterplan.pdf</span>
+                          </div>
+                          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-blue-500 shrink-0" />
+                            <span className="truncate">Tower_A_Floorplans.pdf</span>
+                          </div>
+                          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-emerald-500 shrink-0" />
+                            <span className="truncate">Price_Slabs_2026.pdf</span>
+                          </div>
+                          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                            <FileText className="w-4 h-4 text-amber-500 shrink-0" />
+                            <span className="truncate">RERA_Approval_Cert.pdf</span>
+                          </div>
+                        </div>
+                        <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                          <div className="flex items-center gap-2 text-slate-500 font-bold">
+                            <FileSearch className="w-4 h-4 text-blue-500" /> Live AI RAG Retrieval Preview:
+                          </div>
+                          <p className="font-semibold text-slate-900 dark:text-white">
+                            Q: "What are the exact dimensions for the 3 BHK layout in Tower A?"
+                          </p>
+                          <p className="text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900/80 p-3 rounded-lg border border-slate-200/60 dark:border-slate-800 leading-relaxed font-medium">
+                            <strong>AI Response:</strong> "According to <code>Tower_A_Floorplans.pdf</code> (page 4), the 3 BHK unit spans 1,840 sq.ft. carpet area, featuring a 14×11 ft master bedroom and a 12 ft private balcony overlooking the pool."
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'voice' && (
+                      <div className="space-y-5">
+                        <div className="p-6 rounded-2xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1.5">
+                              <Phone className="w-3.5 h-3.5 animate-pulse" /> 24×7 Virtual Phone Executive Active
+                            </span>
+                            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">Response: 1.1s</span>
+                          </div>
+                          <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                            Active Call with Buyer:{' '}
+                            <span className="text-blue-600 dark:text-blue-400">
+                              "Is bank loan approval available from SBI?"
+                            </span>
+                          </p>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 font-medium leading-relaxed">
+                            <strong>AI Executive Response:</strong> "Yes! Prestige Grand Pinnacle is pre-approved by SBI, HDFC, and ICICI Bank with up to 80% home loan financing."
+                          </p>
+                          <div className="flex items-center justify-center gap-1.5 h-8 px-4 bg-blue-500/10 rounded-xl border border-blue-500/20">
+                            <span className="w-1.5 h-6 bg-blue-500 rounded-full animate-wave-1"></span>
+                            <span className="w-1.5 h-4 bg-blue-500 rounded-full animate-wave-2"></span>
+                            <span className="w-1.5 h-7 bg-blue-500 rounded-full animate-wave-3"></span>
+                            <span className="w-1.5 h-5 bg-blue-500 rounded-full animate-wave-4"></span>
+                            <span className="w-1.5 h-6 bg-blue-500 rounded-full animate-wave-5"></span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'leads' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/40 text-xs">
+                          <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                            <Zap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                            3 High-Intent Inquiries Captured Today
+                          </span>
+                          <span className="text-slate-600 dark:text-slate-400 text-[11px] font-semibold">
+                            Priority Engine: <strong className="text-blue-600 dark:text-blue-400">Active</strong>
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-full bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-extrabold flex items-center justify-center text-xs">
+                                  AG
+                                </div>
+                                <div>
+                                  <span className="font-extrabold text-slate-900 dark:text-white text-xs block">Ananya Gupta</span>
+                                  <span className="text-[10px] text-slate-400">Bangalore • High Intent</span>
+                                </div>
+                              </div>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">
+                                🔥 HOT
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                              Looking for 3 BHK in Tower A with pool view. Budget: ₹1.20Cr - ₹1.50Cr.
+                            </p>
+                            <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-400 flex items-center justify-between">
+                              <span>Priority: <strong className="text-rose-500">High</strong></span>
+                              <span>Assigned: <strong className="text-blue-600 dark:text-blue-400">Rohan Sharma</strong></span>
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 rounded-full bg-amber-600/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 font-extrabold flex items-center justify-center text-xs">
+                                  RM
+                                </div>
+                                <div>
+                                  <span className="font-extrabold text-slate-900 dark:text-white text-xs block">Rajesh Kumar Mehta</span>
+                                  <span className="text-[10px] text-slate-400">Mumbai • Investor</span>
+                                </div>
+                              </div>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-500/20">
+                                🟠 WARM
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                              Interested in 2 BHK rental yield investment. Budget: ₹80L - ₹95L.
+                            </p>
+                            <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-400 flex items-center justify-between">
+                              <span>Priority: <strong className="text-amber-500">Medium</strong></span>
+                              <span>Assigned: <strong className="text-blue-600 dark:text-blue-400">Rohan Sharma</strong></span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'booking' && (
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                            <CalendarCheck className="w-4 h-4 text-emerald-500" /> Automated Site Visit Escort Calendar
+                          </span>
+                          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                            2 Confirmed Visits Today
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-700 dark:text-slate-300">
+                          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <strong className="text-slate-900 dark:text-white text-sm">Ananya Gupta</strong>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                Confirmed
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500">Aug 3rd @ 3:00 PM • Tower A Site Office</p>
+                            <p className="text-xs text-blue-600 dark:text-blue-400 font-semibold pt-1">
+                              Assigned Sales Escort: Rohan Sharma
+                            </p>
+                          </div>
+                          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-800 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <strong className="text-slate-900 dark:text-white text-sm">Priya Sundaram</strong>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                Confirmed
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500">Aug 4th @ 11:30 AM • Sky Duplex Model Flat</p>
+                            <p className="text-xs text-blue-600 dark:text-blue-400 font-semibold pt-1">
+                              Assigned Sales Escort: Vikram Singh
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Simulation Bottom Step Footer */}
+                  <div className="p-4 bg-slate-50 dark:bg-[#080d1a] border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-semibold rounded-b-[22px]">
+                    <span>
+                      Step {activeTab === 'brochure' ? 1 : activeTab === 'voice' ? 2 : activeTab === 'leads' ? 3 : 4} of 4
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          const prevIdx = (stepOrder.indexOf(activeTab) - 1 + stepOrder.length) % stepOrder.length;
+                          setActiveTab(stepOrder[prevIdx]);
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/60 font-semibold transition cursor-pointer text-xs"
+                      >
+                        ← Previous
+                      </button>
+                      <button
+                        onClick={() => {
+                          const nextIdx = (stepOrder.indexOf(activeTab) + 1) % stepOrder.length;
+                          setActiveTab(stepOrder[nextIdx]);
+                        }}
+                        className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold transition border border-blue-400/20 shadow-xs cursor-pointer text-xs"
+                      >
+                        Next Step →
+                      </button>
+                    </div>
+                  </div>
+
+                </div>
+              </BorderGlow>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* Capabilities & Features Section */}
+      <section id="features" className="py-16 px-6 bg-white/50 dark:bg-[#070c18] border-y border-slate-200 dark:border-slate-800/80">
+        <div className="max-w-6xl mx-auto space-y-12">
+
+          <div className="text-center space-y-3 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
+              <span>Developer-First Sales Operations</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Why Leading Developers Rely on PropOS
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Built specifically to eliminate sales bottlenecks, stop inquiry loss, and streamline site visits across multi-tower residential projects.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
+            <BorderGlow borderRadius={24} colors={['#3b82f6', '#60a5fa', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+              <div className="p-6 space-y-3 relative group transition h-full">
+                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Zero Lost Inquiries (24×7 Coverage)</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Buyers search for homes late at night and on weekends when sales offices are closed. PropOS responds immediately 24×7 via phone and web chat, taking down buyer details so no inquiry slips away.
+                </p>
+              </div>
+            </BorderGlow>
+
+            <BorderGlow borderRadius={24} colors={['#818cf8', '#c084fc', '#a78bfa']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+              <div className="p-6 space-y-3 relative group transition h-full">
+                <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
+                  <FileSearch className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Instant Project Document Reader</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Stop wasting hours looking through floor plans, price slabs, and bank lists. PropOS reads your official project brochures and answers buyer questions about unit sizes, bank loan tie-ups, and possession dates instantly.
+                </p>
+              </div>
+            </BorderGlow>
+
+            <BorderGlow borderRadius={24} colors={['#34d399', '#10b981', '#06b6d4']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+              <div className="p-6 space-y-3 relative group transition h-full">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+                  <Zap className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Seamless Buyer-to-Site Visit Flow</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  From initial buyer inquiry to automatic lead priority scoring and confirmed site visit calendar appointments—the entire buyer journey is digitalized and managed seamlessly.
+                </p>
+              </div>
+            </BorderGlow>
+
+            <BorderGlow borderRadius={24} colors={['#fbbf24', '#f59e0b', '#fb923c']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+              <div className="p-6 space-y-3 relative group transition h-full">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Secured Document Category Controls</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Strict 5-category document management (RERA certificate, floor plans, masterplan, price list, bank approvals) ensures complete project data accuracy, role-based security, and data privacy.
+                </p>
+              </div>
+            </BorderGlow>
+
+            <BorderGlow
+              borderRadius={24}
+              colors={['#f472b6', '#e11d48', '#fb7185']}
+              backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}
+              className="md:col-span-2"
+            >
+              <div className="p-6 space-y-3 relative group transition h-full">
+                <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Scalable Multi-Tower & Project Management</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Whether launching a single luxury residential tower or managing 10+ multi-phase townships, PropOS centralizes your entire developer sales operation in one unified command workspace without increasing administrative overhead.
+                </p>
+              </div>
+            </BorderGlow>
+          </div>
+
+          {/* Comparison Table */}
+          <div className="pt-8 space-y-6">
+            <div className="text-center space-y-2 max-w-2xl mx-auto">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                PropOS vs. Traditional Real Estate Sales Operations
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                A straightforward look at how automated digital workflows compare to traditional manual follow-ups.
+              </p>
+            </div>
+
+            <div className="rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-slate-100/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-extrabold">
+                      <th className="p-4">Operational Feature</th>
+                      <th className="p-4 text-rose-600 dark:text-rose-400">Traditional Manual Process</th>
+                      <th className="p-4 text-emerald-600 dark:text-emerald-400">PropOS Automated System</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
+                    <tr>
+                      <td className="p-4 font-bold text-slate-900 dark:text-white">Off-Hours Inquiries</td>
+                      <td className="p-4 text-slate-500 dark:text-slate-400">Calls/messages after 8 PM wait until next day (many leads go cold)</td>
+                      <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" /> 24×7 Virtual Executive responds instantly via phone & chat
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="p-4 font-bold text-slate-900 dark:text-white">Brochure & Floorplan Queries</td>
+                      <td className="p-4 text-slate-500 dark:text-slate-400">Sales reps manually search through files for unit dimensions & pricing</td>
+                      <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" /> Instant answers retrieved directly from official project PDFs
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="p-4 font-bold text-slate-900 dark:text-white">Buyer Qualification</td>
+                      <td className="p-4 text-slate-500 dark:text-slate-400">Sales team spends time calling unvetted buyers with unknown budgets</td>
+                      <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" /> Automatic Hot/Warm priority scoring based on buyer budget & readiness
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="p-4 font-bold text-slate-900 dark:text-white">Site Visit Scheduling</td>
+                      <td className="p-4 text-slate-500 dark:text-slate-400">Multiple phone calls back & forth to coordinate sales escort times</td>
+                      <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" /> Buyer books directly into assigned sales executive's calendar
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="p-4 font-bold text-slate-900 dark:text-white">Multi-Project Management</td>
+                      <td className="p-4 text-slate-500 dark:text-slate-400">Disjointed spreadsheets and lost buyer conversation histories</td>
+                      <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" /> Single developer dashboard with complete visibility across all towers
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
 
         </div>
       </section>
 
-      {/* Footer */}
+      {/* Builder Pricing Section */}
+      <section id="pricing" className="py-24 px-6 bg-slate-100/50 dark:bg-[#070b14] border-t border-slate-200 dark:border-slate-800/80">
+        <div className="max-w-6xl mx-auto space-y-12 text-center">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
+              <span>{t('subheading_pricing', 'Predictable Developer SaaS Tiers')}</span>
+            </div>
+            <h2 className="text-3xl sm:text-5xl font-extrabold text-slate-900 dark:text-white">
+              {t('heading_pricing', 'Choose Your Builder Growth Plan')}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-left items-stretch">
+
+            {/* Starter Plan */}
+            <BorderGlow borderRadius={24} colors={['#94a3b8', '#64748b', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+              <div className="p-8 space-y-6 flex flex-col justify-between h-full">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      {t('plan_starter', 'Starter Plan')}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
+                      {activeLanguageObj?.currency?.starterPrice || '$299'}{' '}
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ month</span>
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    Ideal for single luxury residential towers.
+                  </p>
+                  <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                  <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>1 Active Project</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Up to 1,000 AI Conversations/mo</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>RAG Brochure PDF Indexer</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Site Visit Booking Workflow</span>
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  onClick={() => openPaymentModal('starter')}
+                  className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
+                >
+                  Choose Starter Plan & Pay
+                </button>
+              </div>
+            </BorderGlow>
+
+            {/* Growth Plan (Highlighted) */}
+            <BorderGlow
+              borderRadius={24}
+              colors={['#3b82f6', '#8b5cf6', '#60a5fa']}
+              backgroundColor={darkMode ? '#0b1328' : '#ffffff'}
+              glowRadius={50}
+              glowIntensity={1.2}
+            >
+              <div className="p-8 space-y-6 flex flex-col justify-between h-full">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                      {t('plan_growth', 'Growth Plan')}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider">
+                      <Sparkles className="w-3 h-3 text-blue-500 dark:text-blue-400" /> Most Popular
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
+                      {activeLanguageObj?.currency?.growthPrice || '$599'}{' '}
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ month</span>
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Perfect for multi-phase townships & developers.
+                  </p>
+                  <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                  <ul className="space-y-3 text-xs text-slate-800 dark:text-white">
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span className="font-semibold">5 Active Projects</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span className="font-semibold">Up to 5,000 AI Conversations/mo</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span className="font-semibold">24×7 Voice AI Agent</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span>AI Lead Scoring (Hot/Warm/Cold)</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span>Sales Exec Lead Assignment</span>
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  onClick={() => openPaymentModal('growth')}
+                  className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm border border-blue-400/20 shadow-md shadow-blue-950/40 transition cursor-pointer"
+                >
+                  Start Growth Plan & Pay
+                </button>
+              </div>
+            </BorderGlow>
+
+            {/* Enterprise Tier */}
+            <BorderGlow borderRadius={24} colors={['#c084fc', '#f472b6', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+              <div className="p-8 space-y-6 flex flex-col justify-between h-full">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      {t('plan_enterprise', 'Enterprise Tier')}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
+                      {activeLanguageObj?.currency?.enterprisePrice || 'Custom Tier'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    For large builders & real estate holding firms.
+                  </p>
+                  <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                  <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Unlimited Projects & Leads</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Custom CRM Integration (Salesforce)</span>
+                    </li>
+                    <li className="flex items-center gap-2.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Dedicated Account Manager</span>
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  onClick={() => openPaymentModal('enterprise')}
+                  className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
+                >
+                  Checkout Enterprise Tier
+                </button>
+              </div>
+            </BorderGlow>
+
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Us Section */}
+      <section id="contact" className="py-20 px-6 bg-slate-100/50 dark:bg-[#070b16] border-t border-slate-200 dark:border-slate-800/80 transition-colors">
+        <div className="max-w-7xl mx-auto space-y-12">
+
+          <div className="text-center space-y-4 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
+              <span>{t('nav_contact', 'Get In Touch')}</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              {t('contact_title', 'Talk to Our Enterprise Real Estate AI Team')}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {t(
+                'contact_sub',
+                'Have questions about multi-tenant deployments, custom CRM integrations, or AI voice executive training? Our team is available 24×7.'
+              )}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+
+            {/* Left Column: Direct Info */}
+            <div className="lg:col-span-5 flex flex-col">
+              <BorderGlow
+                borderRadius={24}
+                colors={['#38bdf8', '#818cf8', '#c084fc']}
+                backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}
+                className="h-full"
+              >
+                <div className="p-8 flex flex-col justify-between h-full space-y-6">
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                      <h3 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                        <Building2 className="w-5 h-5 text-blue-600 dark:text-blue-400" /> PropOS Headquarters
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Powering real estate developer sales teams across India, UAE, and Southeast Asia.
+                      </p>
+                    </div>
+
+                    <div className="space-y-5 text-xs">
+                      <div className="flex items-start gap-3.5">
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40">
+                          <Mail className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-slate-900 dark:text-white">Direct Email Inquiries</h4>
+                          <a href="mailto:sales@propsales.ai" className="text-blue-600 dark:text-blue-400 hover:underline font-semibold mt-0.5 block">
+                            sales@propos.ai
+                          </a>
+                          <p className="text-[10px] text-slate-400">Guaranteed response within 2 hours</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-3.5">
+                        <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40">
+                          <Phone className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-slate-900 dark:text-white">Developer Hotline</h4>
+                          <a href="tel:+918007767253" className="text-slate-700 dark:text-slate-200 font-semibold mt-0.5 block">
+                            +91 (800) 776-7253 / +91 (040) 4892-1000
+                          </a>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-3.5">
+                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/40">
+                          <Clock className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-slate-900 dark:text-white">Support Operating Hours</h4>
+                          <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                            24×7 AI Virtual Agent Online • Mon-Sat 9:00 AM - 8:00 PM IST Enterprise Staff
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs mt-auto">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">Need immediate AI demo?</span>
+                    <button
+                      onClick={handleOpenBuyerWidget}
+                      className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] shadow-sm"
+                    >
+                      Test Live AI Buyer Assistant
+                    </button>
+                  </div>
+                </div>
+              </BorderGlow>
+            </div>
+
+            {/* Right Column: Contact Form */}
+            <div className="lg:col-span-7 flex flex-col">
+              <BorderGlow
+                borderRadius={24}
+                colors={['#3b82f6', '#8b5cf6', '#38bdf8']}
+                backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}
+                className="h-full"
+              >
+                <div className="p-8 flex flex-col justify-between h-full space-y-6">
+                  <div className="space-y-1">
+                    <h3 className="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                      <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" /> Send Us a Message
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Fill out your details and our team will get back to you immediately.
+                    </p>
+                  </div>
+
+                  {contactSubmitted ? (
+                    <div className="p-8 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-3">
+                      <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/30">
+                        <CheckCircle className="w-6 h-6" />
+                      </div>
+                      <h4 className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">Message Received!</h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                        Thank you for contacting PropOS. An Enterprise Solutions Architect will reach out to{' '}
+                        <strong>{contactForm.email || 'your email'}</strong> shortly.
+                      </p>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleContactSubmit} className="space-y-4">
+                      {contactValidationError && (
+                        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-semibold">
+                          {contactValidationError}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Full Name *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={contactForm.name}
+                            onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                            placeholder="e.g. Rajesh Sharma"
+                            className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Work Email *
+                          </label>
+                          <input
+                            type="email"
+                            required
+                            value={contactForm.email}
+                            onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                            placeholder="rajesh@developergroup.com"
+                            className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Phone Number *
+                          </label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            required
+                            value={contactForm.phone}
+                            onKeyDown={blockNonPhoneKeyDown}
+                            onChange={(e) => {
+                              setContactValidationError(null);
+                              setContactForm({ ...contactForm, phone: sanitizePhoneInput(e.target.value) });
+                            }}
+                            placeholder="9876543210"
+                            className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                            Developer / Company Name
+                          </label>
+                          <input
+                            type="text"
+                            value={contactForm.company}
+                            onChange={(e) => setContactForm({ ...contactForm, company: e.target.value })}
+                            placeholder="e.g. Apex Realty Developers"
+                            className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                          Active Real Estate Project Scale
+                        </label>
+                        <select
+                          value={contactForm.projectScale}
+                          onChange={(e) => setContactForm({ ...contactForm, projectScale: e.target.value })}
+                          className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                        >
+                          <option value="1-2 Projects">1-2 Active Projects</option>
+                          <option value="3-5 Projects">3-5 Multi-Phase Projects</option>
+                          <option value="Pan-National Enterprise">Pan-National Enterprise Group (5+ Projects)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                          How can we help? *
+                        </label>
+                        <textarea
+                          required
+                          rows={4}
+                          value={contactForm.message}
+                          onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
+                          placeholder="Tell us about your project sales volume, CRM integration needs, or custom AI requirements..."
+                          className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 resize-none"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm transition border border-blue-400/20 shadow-md shadow-blue-950/30 flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Send className="w-4 h-4" /> Send Inquiry to Sales Team
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </BorderGlow>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* Global SaaS Footer */}
       <Footer onOpenLegalModal={onOpenLegalModal} cookieConsent={cookieConsent} />
 
-      {/* Builder Login / Signup Modal */}
+      {/* Auth Modal */}
       <AuthModal
         isOpen={authModal}
         onClose={() => setAuthModal(false)}
         onEnterApp={onEnterApp}
         initialMode={authMode}
       />
+
+      {/* GeoIP Auto-Detected Language Toast */}
+      {showAutoDetectToast && detectedCountry && (
+        <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-5 max-w-sm p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex items-start gap-3 text-left">
+          <div className="text-2xl shrink-0 leading-none pt-0.5">{detectedCountry.flag}</div>
+          <div className="space-y-1 text-xs text-slate-700 dark:text-slate-200 flex-1">
+            <div className="flex items-center justify-between">
+              <span className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1">
+                <Globe className="w-3.5 h-3.5 text-blue-500" /> Region Auto-Detected
+              </span>
+              <button
+                onClick={dismissAutoDetectToast}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+              Welcome from <strong>{detectedCountry.name}</strong>! UI language has been automatically set to{' '}
+              <strong>{activeLanguageObj.nativeName} ({activeLanguageObj.name})</strong>.
+            </p>
+            <div className="pt-1.5 flex items-center gap-2">
+              <button
+                onClick={dismissAutoDetectToast}
+                className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] shadow-xs cursor-pointer"
+              >
+                Accept Region
+              </button>
+              <button
+                onClick={() => {
+                  dismissAutoDetectToast();
+                  setLangDropdownOpen(true);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[10px] cursor-pointer"
+              >
+                Change Language
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

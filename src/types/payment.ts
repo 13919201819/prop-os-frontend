@@ -1,6 +1,8 @@
 export type PaymentRegion = 'india' | 'international';
 
-export type PaymentMethod = 
+export type CountryCode = 'IN' | 'US' | 'AE' | 'GB' | 'SG' | 'EU';
+
+export type PaymentMethod =
   | 'razorpay'
   | 'upi'
   | 'phonepe'
@@ -11,6 +13,18 @@ export type PaymentMethod =
   | 'stripe';
 
 export type SubscriptionPlanId = 'starter' | 'growth' | 'enterprise';
+
+export interface CountryPaymentProfile {
+  country_code: CountryCode;
+  country_name: string;
+  region: PaymentRegion;
+  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR';
+  symbol: string;
+  tax_label: string;
+  tax_rate: number;
+  methods: PaymentMethod[];
+  default_method: PaymentMethod;
+}
 
 export interface SubscriptionPlanDetails {
   id: SubscriptionPlanId;
@@ -29,10 +43,13 @@ export interface PaymentTransaction {
   planId: SubscriptionPlanId;
   planName: string;
   region: PaymentRegion;
+  countryCode?: CountryCode;
   amount: number;
-  currency: 'INR' | 'USD';
+  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR';
   paymentMethod: PaymentMethod;
   paymentMethodLabel: string;
+  gatewayOrderId?: string;
+  gatewayPaymentId?: string;
   status: 'SUCCESS' | 'PENDING' | 'FAILED';
   date: string;
   customerName: string;

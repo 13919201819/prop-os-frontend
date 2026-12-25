@@ -1,5 +1,6 @@
 import React from 'react';
-import { Building2, Cookie } from 'lucide-react';
+import { Cookie } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 import { LegalModalType } from '../legal/LegalModals';
 
 interface FooterProps {
@@ -8,6 +9,8 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onOpenLegalModal, cookieConsent }) => {
+  const { darkMode } = useApp();
+
   return (
     <footer className="bg-white dark:bg-[#05080f] border-t border-slate-200 dark:border-slate-800/80 py-8 px-6 text-xs text-slate-500 dark:text-slate-400 transition-colors">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -15,20 +18,13 @@ export const Footer: React.FC<FooterProps> = ({ onOpenLegalModal, cookieConsent 
         {/* Top Footer Tier */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
           
-          {/* Logo & Platform Name */}
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20">
-              <Building2 className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 font-extrabold text-sm text-slate-900 dark:text-white tracking-tight">
-                <span>PropSales AI OS</span>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/30">
-                  Developer Edition
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">24×7 Digital Real Estate Sales Operating System</p>
-            </div>
+          {/* Logo */}
+          <div className="flex items-center gap-3 cursor-pointer notranslate" translate="no">
+            <img
+              src={darkMode ? '/logo-dark.png' : '/logo-light.png'}
+              alt="PropOS Logo"
+              className="h-8 sm:h-10 object-contain transition-all duration-300"
+            />
           </div>
 
           {/* Legal Navigation Links */}

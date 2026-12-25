@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Palette,
   CheckCircle2,
@@ -10,24 +10,44 @@ import {
   CalendarCheck,
   Save,
   Edit3,
-  Check,
   Bot,
-  ExternalLink
+  ExternalLink,
+  AlertCircle
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { WidgetThemeColor, WidgetConfig } from '../../types';
+import { WidgetConfig } from '../../types';
+import {
+  getContrastTextColor,
+  hexToHsv,
+  hexToRgb,
+  hsvToHex,
+  rgbToHex,
+  rgbToHsv,
+  HsvColor,
+} from '../../lib/validators';
+import { ActionFeedbackModal, ActionFeedbackData } from '../ui/ActionFeedbackModal';
 
 export const WidgetSettings: React.FC = () => {
-  const { widgetConfig, updateWidgetConfig, activeTenant } = useApp();
+  const { widgetConfig, updateWidgetConfig, activeTenant, activeProject } = useApp();
   const [draftConfig, setDraftConfig] = useState<WidgetConfig>(widgetConfig);
+  const [hsv, setHsv] = useState<HsvColor>(() => hexToHsv(widgetConfig.primaryHex || '#0284c7'));
   const [copied, setCopied] = useState(false);
-  const [saveToast, setSaveToast] = useState(false);
   const [isEditing, setIsEditing] = useState(true);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<ActionFeedbackData | null>(null);
+  const svCanvasRef = useRef<HTMLDivElement>(null);
+  const hueBarRef = useRef<HTMLDivElement>(null);
+  const isDraggingSv = useRef(false);
+  const isDraggingHue = useRef(false);
 
   // Sync draft state with stored widgetConfig on initial mount or saved updates
   React.useEffect(() => {
     setDraftConfig(widgetConfig);
+    if (/^#[0-9A-Fa-f]{6}$/.test(widgetConfig.primaryHex || '')) {
+      setHsv(hexToHsv(widgetConfig.primaryHex));
+    }
   }, [widgetConfig]);
 
   const handleOpenBuyerWidgetTab = () => {
@@ -37,20 +57,48 @@ export const WidgetSettings: React.FC = () => {
     }
   };
 
-  const themeColors: { id: WidgetThemeColor; name: string; hex: string; bgClass: string }[] = [
-    { id: 'brand', name: 'Brand Blue', hex: '#0284c7', bgClass: 'bg-sky-600' },
-    { id: 'gold', name: 'Royal Gold', hex: '#d97706', bgClass: 'bg-amber-600' },
-    { id: 'emerald', name: 'Emerald Luxe', hex: '#059669', bgClass: 'bg-emerald-600' },
-    { id: 'obsidian', name: 'Midnight Slate', hex: '#334155', bgClass: 'bg-slate-700' },
-    { id: 'violet', name: 'Violet Spark', hex: '#7c3aed', bgClass: 'bg-violet-600' },
-    { id: 'rose', name: 'Rose Gold', hex: '#e11d48', bgClass: 'bg-rose-600' }
-  ];
+  const resolvedDraftHex = /^#[0-9A-Fa-f]{6}$/.test(draftConfig.primaryHex || '')
+    ? draftConfig.primaryHex.toUpperCase()
+    : hsvToHex(hsv.h, hsv.s, hsv.v);
+  const currentRgb = hexToRgb(resolvedDraftHex);
+
+  const applyHsvColor = (nextHsv: HsvColor) => {
+    if (!isEditing) return;
+    setHsv(nextHsv);
+    const nextHex = hsvToHex(nextHsv.h, nextHsv.s, nextHsv.v);
+    setDraftConfig(prev => ({
+      ...prev,
+      themeColor: 'custom',
+      primaryHex: nextHex,
+    }));
+  };
+
+  const updateSvFromPointer = (clientX: number, clientY: number) => {
+    const el = svCanvasRef.current;
+    if (!el || !isEditing) return;
+    const rect = el.getBoundingClientRect();
+    const xRatio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const yRatio = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+    const s = Math.round(xRatio * 100);
+    const v = Math.round((1 - yRatio) * 100);
+    applyHsvColor({ h: hsv.h, s, v });
+  };
+
+  const updateHueFromPointer = (clientX: number) => {
+    const el = hueBarRef.current;
+    if (!el || !isEditing) return;
+    const rect = el.getBoundingClientRect();
+    const xRatio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const h = Math.min(359, Math.max(0, Math.round(xRatio * 359)));
+    applyHsvColor({ h, s: hsv.s, v: hsv.v });
+  };
 
   const embedCodeSnippet = `<!-- PropSales AI Floating Widget Embed Code -->
 <script 
   src="https://cdn.propsales.ai/widget.v1.js" 
   data-tenant-id="${activeTenant.id}"
   data-theme="${draftConfig.themeColor}"
+  data-color="${resolvedDraftHex}"
   data-position="${draftConfig.position}"
   async>
 </script>`;
@@ -62,26 +110,45 @@ export const WidgetSettings: React.FC = () => {
   };
 
   const handleSaveClick = () => {
+    setSaveError(null);
     setShowConfirmModal(true);
   };
 
-  const handleConfirmSave = () => {
-    updateWidgetConfig(draftConfig);
-    setShowConfirmModal(false);
-    setSaveToast(true);
-    setTimeout(() => setSaveToast(false), 3000);
+  const handleConfirmSave = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const normalizedConfig: WidgetConfig = {
+        ...draftConfig,
+        primaryHex: resolvedDraftHex,
+      };
+      const saved = await updateWidgetConfig(normalizedConfig);
+      setShowConfirmModal(false);
+      const enabledList = Object.entries(saved.enabledFeatures || {})
+        .filter(([, v]) => Boolean(v))
+        .map(([k]) => k)
+        .join(', ');
+      setActionFeedback({
+        actionType: 'updated',
+        title: 'Widget Configuration Saved!',
+        subtitle: 'All branding, greeting, and feature changes are saved in the database and active live on your buyer widget.',
+        details: [
+          { label: 'AI Assistant', value: saved.agentName },
+          { label: 'Theme Palette', value: `${saved.themeColor} (${saved.primaryHex})` },
+          { label: 'Position', value: saved.position === 'bottom-right' ? 'Bottom Right' : 'Bottom Left' },
+          { label: 'Enabled Modules', value: enabledList || 'None' },
+        ],
+        primaryLabel: 'Okay, Got It',
+      });
+    } catch (err: any) {
+      setSaveError(err?.message || 'Failed to save widget configuration to database. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div className="p-4 md:p-6 w-full space-y-6 animate-in fade-in transition-colors">
-      
-      {/* Save Confirmation Toast */}
-      {saveToast && (
-        <div className="fixed top-20 right-8 z-50 px-4 py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-2 shadow-2xl animate-in slide-in-from-top-4">
-          <CheckCircle2 className="w-5 h-5 text-white" />
-          <span>Widget configuration saved & deployed live to tenant website!</span>
-        </div>
-      )}
 
       {/* Header with Save & Edit Controls */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -139,34 +206,162 @@ export const WidgetSettings: React.FC = () => {
         {/* Left Column: Form Controls (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           
-          {/* Theme Palette Card */}
+          {/* Direct Interactive Color Spectrum Grid Card */}
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Primary Theme Color Palette</h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-brand-500" /> AI Widget Direct Color Grid
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Click or drag anywhere on the spectrum grid and hue bar for any color permutation, or fine-tune RGB / Hex directly.
+                </p>
+              </div>
+              <span
+                className="px-3 py-1 rounded-full text-[11px] font-mono font-bold border border-slate-200 dark:border-slate-700 shadow-xs"
+                style={{ backgroundColor: resolvedDraftHex, color: getContrastTextColor(resolvedDraftHex) }}
+              >
+                {resolvedDraftHex}
+              </span>
+            </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              {themeColors.map(color => {
-                const isSelected = draftConfig.themeColor === color.id;
-                return (
-                  <button
-                    key={color.id}
+            {/* 2D Direct Saturation x Brightness Color Grid */}
+            <div
+              ref={svCanvasRef}
+              onPointerDown={(e) => {
+                if (!isEditing) return;
+                isDraggingSv.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                updateSvFromPointer(e.clientX, e.clientY);
+              }}
+              onPointerMove={(e) => {
+                if (!isDraggingSv.current) return;
+                updateSvFromPointer(e.clientX, e.clientY);
+              }}
+              onPointerUp={(e) => {
+                isDraggingSv.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              }}
+              className={`relative w-full h-52 rounded-2xl overflow-hidden select-none border border-slate-200 dark:border-slate-700 touch-none ${isEditing ? 'cursor-crosshair' : 'opacity-60 cursor-not-allowed'}`}
+              style={{ backgroundColor: `hsl(${hsv.h}, 100%, 50%)` }}
+            >
+              <div
+                className="absolute inset-0"
+                style={{ background: 'linear-gradient(to right, #ffffff, rgba(255,255,255,0))' }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{ background: 'linear-gradient(to top, #000000, rgba(0,0,0,0))' }}
+              />
+              {/* Draggable Picker Thumb */}
+              <div
+                className="absolute w-5 h-5 -ml-2.5 -mt-2.5 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(15,23,42,0.85),0_4px_10px_rgba(0,0,0,0.4)] pointer-events-none"
+                style={{
+                  left: `${hsv.s}%`,
+                  top: `${100 - hsv.v}%`,
+                  backgroundColor: resolvedDraftHex,
+                }}
+              />
+            </div>
+
+            {/* Continuous Full-Spectrum Hue Slider Bar (0 - 360 deg) */}
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span>Hue Spectrum ({hsv.h}°)</span>
+                <span>Sat {hsv.s}% • Brightness {hsv.v}%</span>
+              </div>
+              <div
+                ref={hueBarRef}
+                onPointerDown={(e) => {
+                  if (!isEditing) return;
+                  isDraggingHue.current = true;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  updateHueFromPointer(e.clientX);
+                }}
+                onPointerMove={(e) => {
+                  if (!isDraggingHue.current) return;
+                  updateHueFromPointer(e.clientX);
+                }}
+                onPointerUp={(e) => {
+                  isDraggingHue.current = false;
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                }}
+                className={`relative w-full h-5 rounded-full border border-slate-200 dark:border-slate-700 select-none touch-none ${isEditing ? 'cursor-ew-resize' : 'opacity-60 cursor-not-allowed'}`}
+                style={{
+                  background: 'linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)',
+                }}
+              >
+                <div
+                  className="absolute top-1/2 -translate-y-1/2 -ml-3 w-6 h-6 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(15,23,42,0.8)] pointer-events-none"
+                  style={{
+                    left: `${(hsv.h / 360) * 100}%`,
+                    backgroundColor: `hsl(${hsv.h}, 100%, 50%)`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Direct Hex & R/G/B Channel Permutation Controls */}
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
+              <div className="col-span-2">
+                <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Hex Color</label>
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0 shadow-xs"
+                    style={{ backgroundColor: resolvedDraftHex }}
+                  />
+                  <input
+                    type="text"
                     disabled={!isEditing}
-                    onClick={() => setDraftConfig(prev => ({ ...prev, themeColor: color.id, primaryHex: color.hex }))}
-                    className={`p-3 rounded-xl border text-left flex items-center gap-3 transition ${
-                      isSelected
-                        ? 'border-brand-500 bg-brand-50/50 dark:bg-slate-850 ring-2 ring-brand-500/30'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
-                  >
-                    <div className={`w-6 h-6 rounded-full ${color.bgClass} flex items-center justify-center text-white shrink-0`}>
-                      {isSelected && <Check className="w-3.5 h-3.5" />}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">{color.name}</p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">{color.hex}</p>
-                    </div>
-                  </button>
-                );
-              })}
+                    maxLength={7}
+                    value={draftConfig.primaryHex}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDraftConfig(prev => ({
+                        ...prev,
+                        themeColor: 'custom',
+                        primaryHex: val,
+                      }));
+                      if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+                        setHsv(hexToHsv(val));
+                      }
+                    }}
+                    placeholder="#0284C7"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
+              </div>
+
+              {(['r', 'g', 'b'] as const).map((channel) => (
+                <div key={channel}>
+                  <label className="text-[10px] font-bold text-slate-400 uppercase block mb-1">
+                    {channel.toUpperCase()} (0-255)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={255}
+                    disabled={!isEditing}
+                    value={currentRgb[channel]}
+                    onChange={(e) => {
+                      const num = Math.max(0, Math.min(255, Number(e.target.value) || 0));
+                      const nextRgb = { ...currentRgb, [channel]: num };
+                      const nextHex = rgbToHex(nextRgb.r, nextRgb.g, nextRgb.b);
+                      setHsv(rgbToHsv(nextRgb.r, nextRgb.g, nextRgb.b));
+                      setDraftConfig(prev => ({
+                        ...prev,
+                        themeColor: 'custom',
+                        primaryHex: nextHex,
+                      }));
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
+              ))}
             </div>
           </div>
 
@@ -302,41 +497,61 @@ export const WidgetSettings: React.FC = () => {
 
             {/* Simulated Floating Chat Window */}
             {(() => {
-              const previewTheme = themeColors.find(c => c.id === draftConfig.themeColor) || themeColors[0];
+              const previewText = getContrastTextColor(resolvedDraftHex);
               return (
-                <div className="w-full h-[450px] rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl flex flex-col justify-between overflow-hidden">
-                  <div className="p-4 flex items-center gap-3 text-white" style={{ backgroundColor: previewTheme.hex }}>
-                    <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center text-amber-300">
-                      <Sparkles className="w-5 h-5" />
+                <div className="space-y-3">
+                  <div className="w-full h-[440px] rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl flex flex-col justify-between overflow-hidden">
+                    <div className="p-4 flex items-center gap-3" style={{ backgroundColor: resolvedDraftHex, color: previewText }}>
+                      <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/30 flex items-center justify-center">
+                        <Sparkles className="w-5 h-5" style={{ color: previewText }} />
+                      </div>
+                      <div>
+                        <p className="font-extrabold text-xs">{draftConfig.agentName}</p>
+                        <p className="text-[10px] opacity-85">{activeProject?.name || 'Your Active Project'}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-extrabold text-xs text-white">{draftConfig.agentName}</p>
-                      <p className="text-[10px] text-white/80">Prestige Grand Pinnacle</p>
+
+                    <div className="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-900 text-slate-200 border border-slate-800 max-w-[85%]">
+                        {draftConfig.greetingText}
+                      </div>
+                      <div
+                        className="p-3 rounded-xl max-w-[85%] ml-auto text-right font-medium"
+                        style={{ backgroundColor: resolvedDraftHex, color: previewText }}
+                      >
+                        What is the price of a unit in {activeProject?.name || 'this project'}?
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-900 text-slate-200 border border-slate-800 max-w-[85%]">
+                        Pricing for 3 BHK (1,850 sq.ft) starts at ₹1.28 Crore with flexi payment options available.
+                      </div>
+                    </div>
+
+                    <div className="p-3 border-t border-slate-800 bg-slate-900/90 flex gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        placeholder="Type buyer question..."
+                        className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 text-xs text-slate-400 border border-slate-800"
+                      />
+                      <button
+                        type="button"
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold"
+                        style={{ backgroundColor: resolvedDraftHex, color: previewText }}
+                      >
+                        Send
+                      </button>
                     </div>
                   </div>
 
-                  <div className="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
-                    <div className="p-3 rounded-xl bg-slate-900 text-slate-200 border border-slate-800 max-w-[85%]">
-                      {draftConfig.greetingText}
+                  {/* Floating Widget Trigger Button Preview */}
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Floating Trigger Icon:</span>
+                    <div
+                      className="w-11 h-11 rounded-full shadow-lg flex items-center justify-center relative"
+                      style={{ backgroundColor: resolvedDraftHex, color: previewText }}
+                    >
+                      <Sparkles className="w-5 h-5" style={{ color: previewText }} />
                     </div>
-                    <div className="p-3 rounded-xl text-white max-w-[85%] ml-auto text-right font-medium" style={{ backgroundColor: previewTheme.hex }}>
-                      What is the price of a 3 BHK in Prestige Grand Pinnacle?
-                    </div>
-                    <div className="p-3 rounded-xl bg-slate-900 text-slate-200 border border-slate-800 max-w-[85%]">
-                      Pricing for 3 BHK (1,850 sq.ft) starts at ₹1.28 Crore with flexi payment options available.
-                    </div>
-                  </div>
-
-                  <div className="p-3 border-t border-slate-800 bg-slate-900/90 flex gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      placeholder="Type buyer question..."
-                      className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 text-xs text-slate-400 border border-slate-800"
-                    />
-                    <button className="px-3 py-1.5 rounded-xl text-white text-xs font-bold" style={{ backgroundColor: previewTheme.hex }}>
-                      Send
-                    </button>
                   </div>
                 </div>
               );
@@ -377,26 +592,47 @@ export const WidgetSettings: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-400">
-              Are you sure you want to save and deploy these changes? Your live buyer widget will update instantly across all active sessions.
+              Are you sure you want to save and persist these changes to the database? Your live buyer widget will reflect these settings across reloads.
             </p>
+
+            {saveError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{saveError}</span>
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 onClick={() => setShowConfirmModal(false)}
-                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                disabled={saving}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmSave}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-lg shadow-brand-500/25 transition cursor-pointer"
+                disabled={saving}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-extrabold text-xs shadow-lg shadow-brand-500/25 transition cursor-pointer disabled:opacity-50"
               >
-                Yes, Deploy Live
+                {saving ? 'Saving to Database...' : 'Yes, Save & Deploy Live'}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <ActionFeedbackModal
+        feedback={actionFeedback}
+        onClose={() => setActionFeedback(null)}
+        secondaryAction={{
+          label: 'Preview Buyer Widget',
+          onClick: () => {
+            setActionFeedback(null);
+            handleOpenBuyerWidgetTab();
+          }
+        }}
+      />
 
     </div>
   );

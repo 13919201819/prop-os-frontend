@@ -8,7 +8,20 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const AIDemandAnalytics: React.FC = () => {
-  const { leads, flats } = useApp();
+  const { leads: allLeads, flats: allFlats, activeProject } = useApp();
+
+  const leads = allLeads.filter(l => {
+    if (activeProject?.id && activeProject.id !== 'none') {
+      return !l.projectId || l.projectId === activeProject.id;
+    }
+    return true;
+  });
+  const flats = allFlats.filter(f => {
+    if (activeProject?.id && activeProject.id !== 'none') {
+      return !f.projectId || f.projectId === activeProject.id;
+    }
+    return true;
+  });
 
   const totalLeadsCount = leads.length;
 
@@ -49,7 +62,7 @@ export const AIDemandAnalytics: React.FC = () => {
 
   return (
     <div className="p-4 md:p-6 w-full space-y-6 animate-in fade-in transition-colors">
-      
+
       {/* Header */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
@@ -63,7 +76,8 @@ export const AIDemandAnalytics: React.FC = () => {
             Buyer Demand & Objection Intelligence
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Synthesized from natural language conversations between home buyers and the AI Sales Assistant.
+            Synthesized from natural language conversations between home buyers and the AI Sales Assistant
+            {activeProject?.name ? ` for ${activeProject.name}` : ''}.
           </p>
         </div>
 
@@ -76,7 +90,7 @@ export const AIDemandAnalytics: React.FC = () => {
 
       {/* Grid Row 1: BHK Demand & Common Objections */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
+
         {/* BHK Demand Distribution */}
         <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
@@ -93,9 +107,8 @@ export const AIDemandAnalytics: React.FC = () => {
                 </div>
                 <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-950 overflow-hidden border border-slate-200 dark:border-slate-800">
                   <div
-                    className={`h-full rounded-full ${
-                      idx === 0 ? 'bg-brand-500' : idx === 1 ? 'bg-indigo-500' : 'bg-purple-500'
-                    }`}
+                    className={`h-full rounded-full ${idx === 0 ? 'bg-brand-500' : idx === 1 ? 'bg-indigo-500' : 'bg-purple-500'
+                      }`}
                     style={{ width: `${item.percentage}%` }}
                   ></div>
                 </div>

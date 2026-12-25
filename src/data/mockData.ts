@@ -21,7 +21,7 @@ export const mockTenants: Tenant[] = [
     monthlyConversations: 8420,
     maxConversations: 25000,
     memberCount: 18,
-    joinedDate: '2025-01-15',
+    joinedDate: new Date().toISOString().split('T')[0],
   },
   {
     id: 'tenant-dlf',
@@ -34,7 +34,7 @@ export const mockTenants: Tenant[] = [
     monthlyConversations: 3100,
     maxConversations: 10000,
     memberCount: 8,
-    joinedDate: '2025-03-10',
+    joinedDate: new Date().toISOString().split('T')[0],
   },
   {
     id: 'tenant-apex',
@@ -47,7 +47,7 @@ export const mockTenants: Tenant[] = [
     monthlyConversations: 850,
     maxConversations: 1000,
     memberCount: 3,
-    joinedDate: '2025-06-01',
+    joinedDate: new Date().toISOString().split('T')[0],
   }
 ];
 
@@ -55,10 +55,10 @@ export const mockUsers: User[] = [
   {
     id: 'user-super-1',
     name: 'Alexandra Vance',
-    email: 'alexandra@propsales.ai',
+    email: 'alexandra@propos.ai',
     role: 'super_admin',
     tenantId: 'tenant-prestige',
-    tenantName: 'PropSales AI Platform HQ',
+    tenantName: 'PropOS Platform HQ',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120'
   },
   {
@@ -127,48 +127,7 @@ export const mockProjects: Project[] = [
       'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&q=80&w=800',
       'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&q=80&w=800'
     ],
-    documents: [
-      {
-        id: 'doc-1',
-        projectId: 'proj-pinnacle',
-        name: 'Prestige_Grand_Pinnacle_Master_Brochure.pdf',
-        category: 'Brochure',
-        fileSize: '14.2 MB',
-        uploadDate: '2026-07-10',
-        status: 'Indexed',
-        vectorChunks: 420
-      },
-      {
-        id: 'doc-2',
-        projectId: 'proj-pinnacle',
-        name: 'Inventory_Price_Sheet_Q3_2026.xlsx',
-        category: 'Price Sheet',
-        fileSize: '2.8 MB',
-        uploadDate: '2026-07-28',
-        status: 'Indexed',
-        vectorChunks: 180
-      },
-      {
-        id: 'doc-3',
-        projectId: 'proj-pinnacle',
-        name: 'RERA_Approval_Certificates_Phase1.pdf',
-        category: 'RERA Doc',
-        fileSize: '5.1 MB',
-        uploadDate: '2026-06-15',
-        status: 'Indexed',
-        vectorChunks: 95
-      },
-      {
-        id: 'doc-4',
-        projectId: 'proj-pinnacle',
-        name: 'Flexi_Payment_Plan_Construction_Linked.pdf',
-        category: 'Payment Plan',
-        fileSize: '1.4 MB',
-        uploadDate: '2026-07-20',
-        status: 'Indexed',
-        vectorChunks: 64
-      }
-    ],
+    documents: [],
     faqs: [
       {
         question: 'What is the possession date for Prestige Grand Pinnacle?',
@@ -214,18 +173,7 @@ export const mockProjects: Project[] = [
     galleryImages: [
       'https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&q=80&w=800'
     ],
-    documents: [
-      {
-        id: 'doc-v1',
-        projectId: 'proj-verdant',
-        name: 'Verdant_Palms_Villa_Brochure.pdf',
-        category: 'Brochure',
-        fileSize: '18.5 MB',
-        uploadDate: '2026-07-01',
-        status: 'Indexed',
-        vectorChunks: 310
-      }
-    ],
+    documents: [],
     faqs: []
   }
 ];

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MessageSquare,
   CheckCircle2,
@@ -17,6 +17,15 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { apiService } from '../../lib/api';
+import {
+  validatePhone,
+  sanitizePhoneInput,
+  blockNonPhoneKeyDown,
+  buildWhatsAppUrl,
+  formatWhatsAppDigits,
+} from '../../lib/validators';
+import { ActionFeedbackModal, ActionFeedbackData } from '../ui/ActionFeedbackModal';
 
 interface ChatMessage {
   id: string;
@@ -36,24 +45,26 @@ interface WhatsAppDoc {
 }
 
 export const WhatsAppIntegration: React.FC = () => {
-  const { activeProject, setActiveProject, projects } = useApp();
+  const { activeProject, setActiveProject, projects, activeTenant } = useApp();
 
   // WhatsApp Profile State
-  const [phoneNumber, setPhoneNumber] = useState('+91 98765 00000');
-  const [businessDisplayName, setBusinessDisplayName] = useState(`${activeProject.name} Official Sales Concierge`);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [businessDisplayName, setBusinessDisplayName] = useState(`${activeProject?.name || 'My Project'} Official Sales Concierge`);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [waActionFeedback, setWaActionFeedback] = useState<ActionFeedbackData | null>(null);
 
   // Edit Profile Form State
   const [tempPhone, setTempPhone] = useState(phoneNumber);
   const [tempName, setTempName] = useState(businessDisplayName);
+  const [profilePhoneError, setProfilePhoneError] = useState<string | null>(null);
 
   // Document Vault State for WhatsApp Auto-Sharing
   const [documents, setDocuments] = useState<WhatsAppDoc[]>([
-    { id: 'wdoc-1', name: `${activeProject.name}_Official_Brochure.pdf`, category: 'Brochure', size: '18.5 MB', autoShareEnabled: true },
-    { id: 'wdoc-2', name: `${activeProject.name}_Master_PriceSheet_Q3.pdf`, category: 'Price Sheet', size: '2.8 MB', autoShareEnabled: true },
+    { id: 'wdoc-1', name: `${activeProject?.name || 'Project'}_Official_Brochure.pdf`, category: 'Brochure', size: '18.5 MB', autoShareEnabled: true },
+    { id: 'wdoc-2', name: `${activeProject?.name || 'Project'}_Master_PriceSheet_Q3.pdf`, category: 'Price Sheet', size: '2.8 MB', autoShareEnabled: true },
     { id: 'wdoc-3', name: 'RERA_Approval_State_Certificate_2026.pdf', category: 'RERA Certificate', size: '1.2 MB', autoShareEnabled: true },
     { id: 'wdoc-4', name: 'Approved_Bank_Loan_Schemes_HDFC_SBI.pdf', category: 'Bank Loan Info', size: '3.4 MB', autoShareEnabled: true }
   ]);
@@ -64,7 +75,7 @@ export const WhatsAppIntegration: React.FC = () => {
 
   // Welcome Message State
   const [welcomeMessage, setWelcomeMessage] = useState(
-    `Welcome to ${activeProject.name}! 🏢 I am your 24/7 Digital Sales Concierge on WhatsApp. How can I help you today?`
+    `Welcome to ${activeProject?.name || 'My Project'}! 🏢 I am your 24/7 Digital Sales Concierge on WhatsApp. How can I help you today?`
   );
 
   // Quick Action Toggles
@@ -105,16 +116,82 @@ export const WhatsAppIntegration: React.FC = () => {
     }
   ]);
 
+  useEffect(() => {
+    async function loadConfig() {
+      const cfg = await apiService.getWhatsAppConfig(activeTenant?.id);
+      if (cfg) {
+        if (cfg.phone_number !== undefined) {
+          const clean = sanitizePhoneInput(cfg.phone_number || '');
+          setPhoneNumber(clean || (cfg.phone_number || '').trim());
+        }
+        if (cfg.business_display_name) setBusinessDisplayName(cfg.business_display_name);
+        if (cfg.welcome_message) setWelcomeMessage(cfg.welcome_message);
+      }
+    }
+    loadConfig();
+  }, [activeTenant?.id]);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleSaveProfile = () => {
-    setPhoneNumber(tempPhone);
+  const handleSaveProfile = async () => {
+    setProfilePhoneError(null);
+    const phoneRes = validatePhone(tempPhone, { required: true, label: 'WhatsApp Business Number' });
+    if (!phoneRes.valid) {
+      setProfilePhoneError(phoneRes.error || 'Enter a valid phone number.');
+      return;
+    }
+
+    setPhoneNumber(phoneRes.normalized);
     setBusinessDisplayName(tempName);
     setIsEditProfileOpen(false);
-    showToast('WhatsApp Business Profile updated successfully!');
+
+    await apiService.saveWhatsAppConfig({
+      tenant_id: activeTenant?.id || 'tenant_default',
+      phone_number: phoneRes.normalized,
+      business_display_name: tempName,
+      welcome_message: welcomeMessage
+    });
+
+    setWaActionFeedback({
+      actionType: 'updated',
+      title: 'WhatsApp Business Profile Updated!',
+      subtitle: 'All WhatsApp buttons, widgets, and buyer links now route exclusively to your saved number.',
+      details: [
+        { label: 'Phone Number', value: phoneRes.normalized },
+        { label: 'WhatsApp Route', value: `wa.me/${formatWhatsAppDigits(phoneRes.normalized)}` },
+        { label: 'Display Name', value: tempName },
+      ],
+    });
+  };
+
+  const handleSaveAutomationSettings = async () => {
+    if (!phoneNumber.trim()) {
+      setTempPhone('');
+      setTempName(businessDisplayName);
+      setProfilePhoneError('Please enter your WhatsApp Business phone number first.');
+      setIsEditProfileOpen(true);
+      return;
+    }
+
+    await apiService.saveWhatsAppConfig({
+      tenant_id: activeTenant?.id || 'tenant_default',
+      phone_number: phoneNumber,
+      business_display_name: businessDisplayName,
+      welcome_message: welcomeMessage,
+    });
+
+    setWaActionFeedback({
+      actionType: 'updated',
+      title: 'WhatsApp Automation Saved!',
+      subtitle: 'Your welcome greeting and WhatsApp routing settings are updated live.',
+      details: [
+        { label: 'Target Number', value: phoneNumber },
+        { label: 'Display Name', value: businessDisplayName },
+      ],
+    });
   };
 
   const handleToggleDoc = (docId: string) => {
@@ -136,7 +213,15 @@ export const WhatsAppIntegration: React.FC = () => {
     setDocuments(prev => [newDoc, ...prev]);
     setNewDocName('');
     setIsUploadModalOpen(false);
-    showToast(`Uploaded "${newDoc.name}" to WhatsApp Auto-Share Vault!`);
+    setWaActionFeedback({
+      actionType: 'created',
+      title: 'WhatsApp Document Added!',
+      subtitle: `"${newDoc.name}" added to the WhatsApp Auto-Share Vault.`,
+      details: [
+        { label: 'Document', value: newDoc.name },
+        { label: 'Category', value: newDoc.category },
+      ],
+    });
   };
 
   const handleSendMessage = (textToSend?: string) => {
@@ -216,8 +301,8 @@ export const WhatsAppIntegration: React.FC = () => {
   };
 
   return (
-    <div className="p-4 md:p-6 w-full space-y-6 animate-in fade-in transition-colors">
-      
+    <div className="p-3 sm:p-4 md:p-6 w-full space-y-6 animate-in fade-in transition-colors">
+
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-20 right-8 z-50 px-4 py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-2 shadow-2xl animate-in slide-in-from-top-4">
@@ -227,40 +312,40 @@ export const WhatsAppIntegration: React.FC = () => {
       )}
 
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 rounded-2xl bg-gradient-to-r from-emerald-950 via-slate-900 to-teal-950 text-white shadow-xl border border-emerald-900/50">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-950 via-slate-900 to-teal-950 text-white shadow-xl border border-emerald-900/50">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <MessageSquare className="w-5 h-5 text-emerald-400" />
+            <MessageSquare className="w-5 h-5 text-emerald-400 shrink-0" />
             <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
               WhatsApp Business Digital Sales Assistant
             </span>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">24/7 WhatsApp Automated Q&A Concierge</h1>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">24/7 WhatsApp Automated Q&A Concierge</h1>
           <p className="text-xs text-emerald-100/80 mt-1 max-w-2xl">
             Allow buyers to ask questions, download official price sheets & brochures, and schedule site visit bookings directly on WhatsApp.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 w-full md:w-auto">
           <button
             onClick={() => {
               setTempPhone(phoneNumber);
               setTempName(businessDisplayName);
               setIsEditProfileOpen(true);
             }}
-            className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 shadow-md transition"
+            className="flex-1 md:flex-none justify-center px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-2 shadow-md transition"
           >
-            <Edit3 className="w-4 h-4" /> Edit WhatsApp Profile
+            <Edit3 className="w-4 h-4 shrink-0" /> Edit Profile
           </button>
         </div>
       </div>
 
       {/* Main Grid: Builder Controls (Left) & WhatsApp Phone Simulator (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
+
         {/* Left Column: Account Setup & Automation Settings (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
-          
+
           {/* Card 1: WhatsApp Business Connection */}
           <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
@@ -281,10 +366,26 @@ export const WhatsAppIntegration: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
                 <span className="text-[10px] font-bold text-slate-400 uppercase">Connected WhatsApp Number</span>
-                <p className="font-extrabold text-slate-900 dark:text-white flex items-center gap-2 text-sm">
-                  <span>{phoneNumber}</span>
-                  <span className="px-1.5 py-0.2 rounded text-[10px] bg-emerald-500/20 text-emerald-400 font-bold">Verified</span>
-                </p>
+                {phoneNumber ? (
+                  <div className="space-y-1.5">
+                    <p className="font-extrabold text-slate-900 dark:text-white flex items-center gap-2 text-sm">
+                      <span>+{formatWhatsAppDigits(phoneNumber) || phoneNumber}</span>
+                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-emerald-500/20 text-emerald-500 font-bold">Active</span>
+                    </p>
+                    <a
+                      href={buildWhatsAppUrl(phoneNumber, 'Hello! Testing WhatsApp concierge routing.') || '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+                    >
+                      Test Live WhatsApp Link (wa.me/{formatWhatsAppDigits(phoneNumber)}) →
+                    </a>
+                  </div>
+                ) : (
+                  <p className="font-bold text-amber-600 dark:text-amber-400 text-xs">
+                    Not configured — Click &quot;Edit Profile&quot; to set your number
+                  </p>
+                )}
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
@@ -418,13 +519,23 @@ export const WhatsAppIntegration: React.FC = () => {
                 </label>
               </div>
             </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={handleSaveAutomationSettings}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition"
+              >
+                Save Greeting & Settings
+              </button>
+            </div>
           </div>
 
         </div>
 
         {/* Right Column: Live Interactive WhatsApp Q&A Phone Simulator (5 cols) */}
         <div className="lg:col-span-5 space-y-3">
-          
+
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-emerald-500" /> Live WhatsApp Simulator
@@ -434,7 +545,7 @@ export const WhatsAppIntegration: React.FC = () => {
 
           {/* WhatsApp Phone Mockup Container */}
           <div className="rounded-3xl border-4 border-slate-800 bg-slate-950 shadow-2xl overflow-hidden max-w-sm mx-auto">
-            
+
             {/* WhatsApp Top Header Bar */}
             <div className="bg-[#075E54] text-white p-3.5 flex items-center justify-between shadow-md">
               <div className="flex items-center gap-2.5">
@@ -472,16 +583,14 @@ export const WhatsAppIntegration: React.FC = () => {
               {chatMessages.map(msg => (
                 <div
                   key={msg.id}
-                  className={`flex flex-col max-w-[85%] ${
-                    msg.sender === 'user' ? 'ml-auto items-end' : 'mr-auto items-start'
-                  }`}
+                  className={`flex flex-col max-w-[85%] ${msg.sender === 'user' ? 'ml-auto items-end' : 'mr-auto items-start'
+                    }`}
                 >
                   <div
-                    className={`p-3 rounded-2xl text-xs shadow-sm space-y-2 ${
-                      msg.sender === 'user'
+                    className={`p-3 rounded-2xl text-xs shadow-sm space-y-2 ${msg.sender === 'user'
                         ? 'bg-[#dcf8c6] dark:bg-[#005c4b] text-slate-900 dark:text-white rounded-tr-none'
                         : 'bg-white dark:bg-[#202c33] text-slate-900 dark:text-slate-100 rounded-tl-none border border-slate-200/50 dark:border-slate-700/50'
-                    }`}
+                      }`}
                   >
                     <p className="whitespace-pre-line leading-relaxed text-[11px]">{msg.text}</p>
 
@@ -574,19 +683,30 @@ export const WhatsAppIntegration: React.FC = () => {
             <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Edit3 className="w-5 h-5 text-emerald-500" /> Edit WhatsApp Business Profile
             </h3>
-            
+
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                   WhatsApp Business Phone Number
                 </label>
                 <input
-                  type="text"
-                  value={tempPhone}
-                  onChange={(e) => setTempPhone(e.target.value)}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={sanitizePhoneInput(tempPhone)}
+                  onKeyDown={blockNonPhoneKeyDown}
+                  onChange={(e) => {
+                    setProfilePhoneError(null);
+                    setTempPhone(sanitizePhoneInput(e.target.value));
+                  }}
                   className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
-                  placeholder="+91 98765 00000"
+                  placeholder="Enter 10-digit WhatsApp number (e.g. 9876543210)"
                 />
+                {profilePhoneError && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-[#FF453A] mt-1">
+                    {profilePhoneError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -701,7 +821,7 @@ export const WhatsAppIntegration: React.FC = () => {
           <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-2xl text-center space-y-4">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Link WhatsApp Business API</h3>
             <p className="text-xs text-slate-500">Scan this QR code from your builder WhatsApp Business phone app.</p>
-            
+
             <div className="w-48 h-48 mx-auto bg-slate-100 dark:bg-slate-800 rounded-2xl p-4 border border-slate-300 dark:border-slate-700 flex items-center justify-center">
               <QrCode className="w-36 h-36 text-slate-800 dark:text-slate-200" />
             </div>
@@ -717,6 +837,11 @@ export const WhatsAppIntegration: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ActionFeedbackModal
+        feedback={waActionFeedback}
+        onClose={() => setWaActionFeedback(null)}
+      />
 
     </div>
   );

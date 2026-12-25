@@ -1,5 +1,15 @@
 node_modules
 dist
+.next
+out
 .env
+.env.local
+.env.*.local
 __pycache__
 *.pyc
+*.tsbuildinfo
+*.log
+braces.txt
+tsc_output.txt
+next-err.txt
+backend/
