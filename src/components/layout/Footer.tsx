@@ -2,6 +2,7 @@ import React from 'react';
 import { Cookie } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { LegalModalType } from '../legal/LegalModals';
+import { publicAsset } from '../../lib/env';
 
 interface FooterProps {
   onOpenLegalModal: (type: LegalModalType) => void;
@@ -21,7 +22,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenLegalModal, cookieConsent 
           {/* Logo */}
           <div className="flex items-center gap-3 cursor-pointer notranslate" translate="no">
             <img
-              src={darkMode ? '/logo-dark.png' : '/logo-light.png'}
+              src={publicAsset(darkMode ? '/logo-dark.png' : '/logo-light.png')}
               alt="PropOS Logo"
               className="h-8 sm:h-10 object-contain transition-all duration-300"
             />

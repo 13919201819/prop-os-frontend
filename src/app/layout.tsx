@@ -1,12 +1,13 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import '../index.css';
+import { publicAsset } from '../lib/env';
 
 export const metadata: Metadata = {
   title: 'PropSales AI | 24×7 Digital Real Estate Sales Executive & Booking SaaS',
   description: 'AI Sales Operating System for Real Estate Developers.',
   icons: {
-    icon: '/favicon.png',
+    icon: publicAsset('/favicon.png'),
   },
 };
 

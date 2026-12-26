@@ -486,7 +486,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Header Branding */}
         <div className="flex items-center gap-3">
           <img
-            src="/favicon.png"
+            src={ENV.BASE_PATH ? `${ENV.BASE_PATH}/favicon.png` : '/favicon.png'}
             alt="PropOS Logo"
             className="w-10 h-10 object-contain rounded-xl shadow-md shadow-blue-500/20 border border-slate-200 dark:border-slate-800"
           />

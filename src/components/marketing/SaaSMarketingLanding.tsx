@@ -30,6 +30,7 @@ import { LegalModalType } from '../legal/LegalModals';
 import { AuthModal } from '../auth/AuthModal';
 import { MoltenMetal } from '../ui/MoltenMetal';
 import { BorderGlow } from '../ui/BorderGlow';
+import { publicAsset } from '../../lib/env';
 import { UserRole } from '../../types';
 import { validateEmail, validatePhone, sanitizePhoneInput, blockNonPhoneKeyDown } from '../../lib/validators';
 
@@ -155,7 +156,7 @@ export const SaaSMarketingLanding: React.FC<{
             {/* Logo */}
             <div className="flex items-center gap-3 cursor-pointer notranslate" translate="no">
               <img
-                src={darkMode ? '/logo-dark.png' : '/logo-light.png'}
+                src={publicAsset(darkMode ? '/logo-dark.png' : '/logo-light.png')}
                 alt="PropOS Logo"
                 className="h-8 sm:h-10 object-contain transition-all duration-300"
               />
@@ -190,7 +191,7 @@ export const SaaSMarketingLanding: React.FC<{
                 >
                   <Globe className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                   <img
-                    src={SUPPORTED_LANGUAGES.find(l => l.code === currentLanguage)?.flagUrl || '/flags/gb.png'}
+                    src={SUPPORTED_LANGUAGES.find(l => l.code === currentLanguage)?.flagUrl || publicAsset('/flags/gb.png')}
                     alt={currentLanguage}
                     className="w-4 h-3 object-cover rounded-2xs border border-slate-300 dark:border-slate-700 shrink-0"
                   />
