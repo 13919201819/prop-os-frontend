@@ -42,6 +42,7 @@ import { WorkspaceTransitionOverlay } from './components/ui/WorkspaceTransitionO
 import { GlobalCrudToast } from './components/ui/ActionFeedbackModal';
 import { UserRole, Project } from './types';
 import { logStep } from './lib/logger';
+import { extractAppSlug, tabFromPathname, resolveWorkspaceSlug, buildWorkspaceUrl } from './lib/routes';
 
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 Minutes Inactivity Session Timeout
 
@@ -93,6 +94,8 @@ const MainContent: React.FC = () => {
 
   const [activeTab, setActiveTabState] = useState<string>(() => {
     if (typeof window !== 'undefined') {
+      const urlTab = tabFromPathname(window.location.pathname);
+      if (urlTab) return urlTab;
       const sessionTab = sessionStorage.getItem('propsales_active_tab');
       if (sessionTab) return sessionTab;
       const savedTab = localStorage.getItem('propsales_active_tab');
@@ -135,7 +138,8 @@ const MainContent: React.FC = () => {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('role') === 'buyer') {
+      const slug = extractAppSlug(window.location.pathname);
+      if (params.get('role') === 'buyer' || slug === 'buyer') {
         setActiveRole('buyer');
         setShowSaaSLanding(false);
       }
@@ -214,13 +218,53 @@ const MainContent: React.FC = () => {
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
   const [is404, setIs404] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      const path = window.location.pathname;
+      const slug = extractAppSlug(window.location.pathname);
       const search = window.location.search;
-      return path.startsWith('/404') || search.includes('route=404');
+      return slug === '404' || search.includes('route=404');
     }
     return false;
   });
   const [showLogoutToast, setShowLogoutToast] = useState<boolean>(false);
+  const hasSyncedInitialUrlRef = useRef<boolean>(false);
+
+  // Sync browser address bar URL with active workspace view and support Back/Forward
+  useEffect(() => {
+    if (typeof window === 'undefined' || isInitialLoading || isAuthChecking || is404) return;
+
+    const targetSlug = resolveWorkspaceSlug({
+      showSaaSLanding,
+      isAuthenticated,
+      activeRole,
+      activeTab,
+      isPaymentModalOpen,
+    });
+    const currentSlug = extractAppSlug(window.location.pathname);
+    if (currentSlug !== targetSlug) {
+      const targetUrl = buildWorkspaceUrl(targetSlug);
+      if (!hasSyncedInitialUrlRef.current) {
+        window.history.replaceState(null, '', targetUrl);
+      } else {
+        window.history.pushState(null, '', targetUrl);
+      }
+    }
+    hasSyncedInitialUrlRef.current = true;
+  }, [isInitialLoading, isAuthChecking, is404, showSaaSLanding, isAuthenticated, activeRole, activeTab, isPaymentModalOpen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const urlTab = tabFromPathname(window.location.pathname);
+      if (urlTab) {
+        setActiveTabState(urlTab);
+        sessionStorage.setItem('propsales_active_tab', urlTab);
+        localStorage.setItem('propsales_active_tab', urlTab);
+      } else if (extractAppSlug(window.location.pathname) === '' && isAuthenticated && !showSaaSLanding) {
+        setActiveTabState('b_dashboard');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isAuthenticated, showSaaSLanding]);
 
   // Recalculate Lenis scroll dimensions whenever view or loading state changes
   useEffect(() => {
@@ -491,6 +535,7 @@ const MainContent: React.FC = () => {
       sessionStorage.removeItem('propsales_active_tab');
       localStorage.removeItem('propsales_active_tab');
       localStorage.removeItem('propsales_last_active_time');
+      window.history.replaceState(null, '', buildWorkspaceUrl(''));
     }
     setShowSaaSLanding(true);
     setShowLogoutToast(true);

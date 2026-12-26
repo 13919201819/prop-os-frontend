@@ -1,14 +1,5 @@
-'use client';
-
-import React from 'react';
-import dynamic from 'next/dynamic';
-import { LoadingScreen } from '../components/ui/LoadingScreen';
-
-const ClientApp = dynamic(() => import('../App'), {
-  ssr: false,
-  loading: () => <LoadingScreen />,
-});
+import { ClientAppEntry } from '../components/ClientAppEntry';
 
 export default function HomePage() {
-  return <ClientApp />;
+  return <ClientAppEntry />;
 }
