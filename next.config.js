@@ -5,7 +5,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isGitHubPages = process.env.GITHUB_PAGES === 'true';
-const rawBasePath = (process.env.NEXT_PUBLIC_BASE_PATH || (isGitHubPages ? '/prop-os-frontend' : '')).trim().replace(/\/+$/, '');
+const rawBasePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? (isGitHubPages ? '/prop-os-frontend' : '')).trim().replace(/\/+$/, '');
 const basePath = rawBasePath && !rawBasePath.startsWith('/') ? `/${rawBasePath}` : rawBasePath;
 
 /** @type {import('next').NextConfig} */
