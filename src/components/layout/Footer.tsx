@@ -13,7 +13,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenLegalModal, cookieConsent 
   const { darkMode } = useApp();
 
   return (
-    <footer className="bg-white dark:bg-[#05080f] border-t border-slate-200 dark:border-slate-800/80 py-8 px-6 text-xs text-slate-500 dark:text-slate-400 transition-colors">
+    <footer className="bg-white dark:bg-[#05080f] border-t border-slate-200 dark:border-slate-800/80 py-6 sm:py-8 px-4 sm:px-6 text-xs text-slate-500 dark:text-slate-400 transition-colors">
       <div className="max-w-7xl mx-auto space-y-6">
         
         {/* Top Footer Tier */}
@@ -29,7 +29,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenLegalModal, cookieConsent 
           </div>
 
           {/* Legal Navigation Links */}
-          <div className="flex flex-wrap items-center justify-center gap-5 sm:gap-6 font-semibold text-slate-600 dark:text-slate-300">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 sm:gap-6 font-semibold text-slate-600 dark:text-slate-300">
             <a
               href="#contact"
               className="hover:text-blue-600 dark:hover:text-blue-400 transition cursor-pointer"
@@ -75,7 +75,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenLegalModal, cookieConsent 
             © 2026 PropSales AI Technologies Inc. All rights reserved.
           </p>
 
-          <p className="text-center font-medium whitespace-nowrap">
+          <p className="text-center font-medium whitespace-normal md:whitespace-nowrap leading-relaxed">
             Designed, Developed and maintained by{' '}
             <a
               href="https://www.themistrai.com"
