@@ -1138,9 +1138,7 @@ export const SaaSMarketingLanding: React.FC<{
                         <div className="min-w-0">
                           <h4 className="font-bold text-slate-900 dark:text-white">Developer Hotline</h4>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-slate-700 dark:text-slate-200 font-semibold">
-                            <a href="tel:+918007767253" className="hover:text-blue-500 transition">+91 (800) 776-7253</a>
-                            <span className="text-slate-400">/</span>
-                            <a href="tel:+914048921000" className="hover:text-blue-500 transition">+91 (040) 4892-1000</a>
+                            <a href="tel:+917622817924" className="hover:text-blue-500 transition">+91 7622817924</a>
                           </div>
                         </div>
                       </div>
