@@ -1,6 +1,6 @@
 export type PaymentRegion = 'india' | 'international';
 
-export type CountryCode = 'IN' | 'US' | 'AE' | 'GB' | 'SG' | 'EU';
+export type CountryCode = 'IN' | 'US' | 'AE' | 'GB' | 'SG' | 'EU' | 'CN' | 'JP' | 'RU';
 
 export type PaymentMethod =
   | 'razorpay'
@@ -18,7 +18,7 @@ export interface CountryPaymentProfile {
   country_code: CountryCode;
   country_name: string;
   region: PaymentRegion;
-  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR';
+  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR' | 'CNY' | 'JPY' | 'RUB';
   symbol: string;
   tax_label: string;
   tax_rate: number;
@@ -45,7 +45,7 @@ export interface PaymentTransaction {
   region: PaymentRegion;
   countryCode?: CountryCode;
   amount: number;
-  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR';
+  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR' | 'CNY' | 'JPY' | 'RUB';
   paymentMethod: PaymentMethod;
   paymentMethodLabel: string;
   gatewayOrderId?: string;

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { apiService } from '../lib/api';
 import { publicAsset } from '../lib/env';
+import { LANG_TO_BILLING_COUNTRY, persistBillingCountry } from '../lib/pricing';
 
 export interface CurrencyInfo {
   code: string;
@@ -23,15 +24,15 @@ export interface LanguageOption {
 }
 
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
-  { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧', flagUrl: publicAsset('/flags/gb.png'), dir: 'ltr', currency: { code: 'USD', symbol: '$', starterPrice: '$199', growthPrice: '$399', enterprisePrice: '$799' } },
-  { code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦', flagUrl: publicAsset('/flags/sa.png'), dir: 'ltr', currency: { code: 'AED', symbol: 'AED ', starterPrice: 'AED 749', growthPrice: 'AED 1,499', enterprisePrice: 'AED 2,999' } },
-  { code: 'zh', name: 'Mandarin Chinese', nativeName: '中文 (普通话)', flag: '🇨🇳', flagUrl: publicAsset('/flags/cn.png'), dir: 'ltr', currency: { code: 'SGD', symbol: 'S$', starterPrice: 'S$269', growthPrice: 'S$539', enterprisePrice: 'S$1,079' } },
-  { code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵', flagUrl: publicAsset('/flags/jp.png'), dir: 'ltr', currency: { code: 'USD', symbol: '$', starterPrice: '$199', growthPrice: '$399', enterprisePrice: '$799' } },
-  { code: 'ru', name: 'Russian', nativeName: 'Русский', flag: '🇷🇺', flagUrl: publicAsset('/flags/ru.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€179', growthPrice: '€369', enterprisePrice: '€739' } },
-  { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸', flagUrl: publicAsset('/flags/es.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€179', growthPrice: '€369', enterprisePrice: '€739' } },
-  { code: 'fr', name: 'French', nativeName: 'Français', flag: '🇫🇷', flagUrl: publicAsset('/flags/fr.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€179', growthPrice: '€369', enterprisePrice: '€739' } },
-  { code: 'de', name: 'German', nativeName: 'Deutsch', flag: '🇩🇪', flagUrl: publicAsset('/flags/de.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€179', growthPrice: '€369', enterprisePrice: '€739' } },
-  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳', flagUrl: publicAsset('/flags/in.png'), dir: 'ltr', currency: { code: 'INR', symbol: '₹', starterPrice: '₹14,999', growthPrice: '₹29,999', enterprisePrice: '₹59,999' } }
+  { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧', flagUrl: publicAsset('/flags/gb.png'), dir: 'ltr', currency: { code: 'USD', symbol: '$', starterPrice: '$49', growthPrice: '$79', enterprisePrice: '$119' } },
+  { code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦', flagUrl: publicAsset('/flags/sa.png'), dir: 'ltr', currency: { code: 'AED', symbol: 'AED ', starterPrice: 'AED 179', growthPrice: 'AED 289', enterprisePrice: 'AED 439' } },
+  { code: 'zh', name: 'Mandarin Chinese', nativeName: '中文 (普通话)', flag: '🇨🇳', flagUrl: publicAsset('/flags/cn.png'), dir: 'ltr', currency: { code: 'CNY', symbol: '¥', starterPrice: '¥355', growthPrice: '¥575', enterprisePrice: '¥865' } },
+  { code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵', flagUrl: publicAsset('/flags/jp.png'), dir: 'ltr', currency: { code: 'JPY', symbol: '¥', starterPrice: '¥7,450', growthPrice: '¥11,990', enterprisePrice: '¥18,100' } },
+  { code: 'ru', name: 'Russian', nativeName: 'Русский', flag: '🇷🇺', flagUrl: publicAsset('/flags/ru.png'), dir: 'ltr', currency: { code: 'RUB', symbol: '₽', starterPrice: '₽4,650', growthPrice: '₽7,490', enterprisePrice: '₽11,290' } },
+  { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸', flagUrl: publicAsset('/flags/es.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€45', growthPrice: '€73', enterprisePrice: '€109' } },
+  { code: 'fr', name: 'French', nativeName: 'Français', flag: '🇫🇷', flagUrl: publicAsset('/flags/fr.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€45', growthPrice: '€73', enterprisePrice: '€109' } },
+  { code: 'de', name: 'German', nativeName: 'Deutsch', flag: '🇩🇪', flagUrl: publicAsset('/flags/de.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€45', growthPrice: '€73', enterprisePrice: '€109' } },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳', flagUrl: publicAsset('/flags/in.png'), dir: 'ltr', currency: { code: 'INR', symbol: '₹', starterPrice: '₹3,499', growthPrice: '₹5,499', enterprisePrice: '₹7,999' } }
 ];
 
 export interface DetectedCountryInfo {
@@ -289,7 +290,13 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       setIsAutoDetected(false);
       setShowAutoDetectToast(false);
-      
+
+      // Sync billing country & currency with the selected language
+      const mappedCountry = LANG_TO_BILLING_COUNTRY[lang];
+      if (mappedCountry) {
+        persistBillingCountry(mappedCountry);
+      }
+
       // Trigger target language loader overlay
       setTranslatingTargetLang(lang);
       setIsTranslatingOverlay(true);

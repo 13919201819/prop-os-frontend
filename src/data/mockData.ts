@@ -598,7 +598,7 @@ export const mockSubscriptionPlans: SubscriptionPlan[] = [
   {
     id: 'plan-starter',
     name: 'Starter',
-    monthlyPrice: 199,
+    monthlyPrice: 49,
     maxProjects: 1,
     maxConversations: 1500,
     maxTeamMembers: 100,
@@ -614,7 +614,7 @@ export const mockSubscriptionPlans: SubscriptionPlan[] = [
   {
     id: 'plan-growth',
     name: 'Growth',
-    monthlyPrice: 399,
+    monthlyPrice: 79,
     maxProjects: 5,
     maxConversations: 7500,
     maxTeamMembers: 100,
@@ -632,7 +632,7 @@ export const mockSubscriptionPlans: SubscriptionPlan[] = [
   {
     id: 'plan-enterprise',
     name: 'Enterprise',
-    monthlyPrice: 799,
+    monthlyPrice: 119,
     maxProjects: 'Unlimited',
     maxConversations: 'Unlimited',
     maxTeamMembers: 100,

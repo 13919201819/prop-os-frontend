@@ -1000,12 +1000,11 @@ export const OrganizationPage: React.FC<{ initialTab?: 'profile' | 'users' | 'bi
                     }}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold"
                   >
-                    <option value="IN">🇮🇳 India (INR ₹ • GST 18%)</option>
-                    <option value="US">🇺🇸 United States (USD $)</option>
-                    <option value="AE">🇦🇪 UAE (AED • VAT 5%)</option>
-                    <option value="GB">🇬🇧 United Kingdom (GBP £)</option>
-                    <option value="SG">🇸🇬 Singapore (SGD S$)</option>
-                    <option value="EU">🇪🇺 Europe (EUR €)</option>
+                    {COUNTRY_PRICING_OPTIONS.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.flag} {c.name} ({c.currency} • {c.taxLabel})
+                      </option>
+                    ))}
                   </select>
                 </div>
 

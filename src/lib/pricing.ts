@@ -5,7 +5,7 @@ export interface CountryPricingProfile {
   flag: string;
   name: string;
   region: PaymentRegion;
-  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR';
+  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR' | 'CNY' | 'JPY' | 'RUB';
   symbol: string;
   locale: string;
   taxLabel: string;
@@ -83,9 +83,9 @@ export const COUNTRY_PRICING_OPTIONS: CountryPricingProfile[] = [
     methods: ['razorpay', 'upi', 'card', 'netbanking'],
     defaultMethod: 'razorpay',
     monthlyPrices: {
-      starter: 14999,
-      growth: 29999,
-      enterprise: 59999,
+      starter: 3499,
+      growth: 5499,
+      enterprise: 7999,
     },
   },
   {
@@ -101,9 +101,9 @@ export const COUNTRY_PRICING_OPTIONS: CountryPricingProfile[] = [
     methods: ['razorpay', 'card', 'paypal', 'applepay'],
     defaultMethod: 'razorpay',
     monthlyPrices: {
-      starter: 199,
-      growth: 399,
-      enterprise: 799,
+      starter: 49,
+      growth: 79,
+      enterprise: 119,
     },
   },
   {
@@ -119,9 +119,9 @@ export const COUNTRY_PRICING_OPTIONS: CountryPricingProfile[] = [
     methods: ['razorpay', 'card', 'applepay'],
     defaultMethod: 'razorpay',
     monthlyPrices: {
-      starter: 749,
-      growth: 1499,
-      enterprise: 2999,
+      starter: 179,
+      growth: 289,
+      enterprise: 439,
     },
   },
   {
@@ -137,9 +137,9 @@ export const COUNTRY_PRICING_OPTIONS: CountryPricingProfile[] = [
     methods: ['razorpay', 'card', 'paypal', 'applepay'],
     defaultMethod: 'razorpay',
     monthlyPrices: {
-      starter: 159,
-      growth: 319,
-      enterprise: 639,
+      starter: 39,
+      growth: 62,
+      enterprise: 95,
     },
   },
   {
@@ -155,15 +155,15 @@ export const COUNTRY_PRICING_OPTIONS: CountryPricingProfile[] = [
     methods: ['razorpay', 'card', 'applepay'],
     defaultMethod: 'razorpay',
     monthlyPrices: {
-      starter: 269,
-      growth: 539,
-      enterprise: 1079,
+      starter: 65,
+      growth: 105,
+      enterprise: 159,
     },
   },
   {
     code: 'EU',
     flag: '🇪🇺',
-    name: 'Europe / Other',
+    name: 'Europe (EUR)',
     region: 'international',
     currency: 'EUR',
     symbol: '€',
@@ -173,12 +173,78 @@ export const COUNTRY_PRICING_OPTIONS: CountryPricingProfile[] = [
     methods: ['razorpay', 'card', 'paypal'],
     defaultMethod: 'razorpay',
     monthlyPrices: {
-      starter: 179,
-      growth: 369,
-      enterprise: 739,
+      starter: 45,
+      growth: 73,
+      enterprise: 109,
+    },
+  },
+  {
+    code: 'CN',
+    flag: '🇨🇳',
+    name: 'China',
+    region: 'international',
+    currency: 'CNY',
+    symbol: '¥',
+    locale: 'zh-CN',
+    taxLabel: 'VAT (6%)',
+    taxRate: 0.06,
+    methods: ['razorpay', 'card', 'applepay'],
+    defaultMethod: 'razorpay',
+    monthlyPrices: {
+      starter: 355,
+      growth: 575,
+      enterprise: 865,
+    },
+  },
+  {
+    code: 'JP',
+    flag: '🇯🇵',
+    name: 'Japan',
+    region: 'international',
+    currency: 'JPY',
+    symbol: '¥',
+    locale: 'ja-JP',
+    taxLabel: 'Consumption Tax (10%)',
+    taxRate: 0.1,
+    methods: ['razorpay', 'card', 'applepay'],
+    defaultMethod: 'razorpay',
+    monthlyPrices: {
+      starter: 7450,
+      growth: 11990,
+      enterprise: 18100,
+    },
+  },
+  {
+    code: 'RU',
+    flag: '🇷🇺',
+    name: 'Russia',
+    region: 'international',
+    currency: 'RUB',
+    symbol: '₽',
+    locale: 'ru-RU',
+    taxLabel: 'VAT (20%)',
+    taxRate: 0.2,
+    methods: ['razorpay', 'card'],
+    defaultMethod: 'razorpay',
+    monthlyPrices: {
+      starter: 4650,
+      growth: 7490,
+      enterprise: 11290,
     },
   },
 ];
+
+export const LANG_TO_BILLING_COUNTRY: Record<string, CountryCode> = {
+  hi: 'IN',
+  en: 'US',
+  ar: 'AE',
+  zh: 'CN',
+  ja: 'JP',
+  ru: 'RU',
+  es: 'EU',
+  fr: 'EU',
+  de: 'EU',
+};
 
 export const BILLING_COUNTRY_KEY = 'propsales_billing_country';
 export const BILLING_CYCLE_KEY = 'propsales_billing_cycle';
@@ -194,6 +260,9 @@ export function detectCountryFromTimezone(): CountryCode {
     if (tz.includes('Kolkata') || tz.includes('Calcutta')) return 'IN';
     if (tz.includes('Dubai') || tz.includes('Riyadh') || tz.includes('Qatar')) return 'AE';
     if (tz.includes('Singapore')) return 'SG';
+    if (tz.includes('Tokyo')) return 'JP';
+    if (tz.includes('Shanghai') || tz.includes('Hong_Kong')) return 'CN';
+    if (tz.includes('Moscow')) return 'RU';
     if (tz.includes('London')) return 'GB';
     if (tz.startsWith('Europe/')) return 'EU';
     if (tz.startsWith('America/')) return 'US';
