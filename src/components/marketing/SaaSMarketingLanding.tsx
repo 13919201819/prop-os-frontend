@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
   Building2,
@@ -32,6 +32,18 @@ import { MoltenMetal } from '../ui/MoltenMetal';
 import { BorderGlow } from '../ui/BorderGlow';
 import { publicAsset } from '../../lib/env';
 import { UserRole } from '../../types';
+import { CountryCode } from '../../types/payment';
+import {
+  BILLING_COUNTRY_KEY,
+  COUNTRY_PRICING_OPTIONS,
+  PLAN_CATALOG,
+  computeOrderTotals,
+  formatCountryAmount,
+  getInitialBillingCountry,
+  getInitialBillingCycle,
+  persistBillingCountry,
+  persistBillingCycle,
+} from '../../lib/pricing';
 import { validateEmail, validatePhone, sanitizePhoneInput, blockNonPhoneKeyDown } from '../../lib/validators';
 
 export const SaaSMarketingLanding: React.FC<{
@@ -96,8 +108,34 @@ export const SaaSMarketingLanding: React.FC<{
 
   const [selectedRole, setSelectedRole] = useState<'builder_admin' | 'sales_exec' | 'super_admin'>('builder_admin');
   const [activeTab, setActiveTab] = useState<'leads' | 'brochure' | 'voice' | 'booking'>('leads');
+  const [billingCountry, setBillingCountry] = useState<CountryCode>(() => getInitialBillingCountry());
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>(() => getInitialBillingCycle());
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !detectedCountry?.code) return;
+    if (!localStorage.getItem(BILLING_COUNTRY_KEY)) {
+      const code = detectedCountry.code.toUpperCase();
+      if (COUNTRY_PRICING_OPTIONS.some((c) => c.code === code)) {
+        setBillingCountry(code as CountryCode);
+      }
+    }
+  }, [detectedCountry]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onCountryChanged = (ev: Event) => {
+      const next = (ev as CustomEvent<CountryCode>)?.detail;
+      if (next && COUNTRY_PRICING_OPTIONS.some((c) => c.code === next)) {
+        setBillingCountry(next);
+      }
+    };
+    window.addEventListener('propsales:billing-country-changed', onCountryChanged);
+    return () => window.removeEventListener('propsales:billing-country-changed', onCountryChanged);
+  }, []);
 
   const handlePlanSelect = (planId: 'starter' | 'growth' | 'enterprise') => {
+    persistBillingCountry(billingCountry);
+    persistBillingCycle(billingCycle);
     if (!isAuthenticated) {
       setAuthMode('signup');
       setAuthModal(true);
@@ -932,7 +970,7 @@ export const SaaSMarketingLanding: React.FC<{
       {/* Builder Pricing Section */}
       <section id="pricing" className="py-14 sm:py-20 lg:py-24 px-4 sm:px-6 bg-slate-100/50 dark:bg-[#070b14] border-t border-slate-200 dark:border-slate-800/80 overflow-x-hidden">
         <div className="max-w-6xl mx-auto space-y-10 sm:space-y-12 text-center">
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
               <span>{t('subheading_pricing', 'Predictable Developer SaaS Tiers')}</span>
@@ -940,148 +978,216 @@ export const SaaSMarketingLanding: React.FC<{
             <h2 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white">
               {t('heading_pricing', 'Choose Your Builder Growth Plan')}
             </h2>
+
+            {/* Location & Billing Cycle Bar (100% synced with Checkout & Workspace) */}
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+                <Globe className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                <select
+                  aria-label="Select billing country"
+                  value={billingCountry}
+                  onChange={(e) => {
+                    const next = e.target.value as CountryCode;
+                    setBillingCountry(next);
+                    persistBillingCountry(next);
+                  }}
+                  className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer"
+                >
+                  {COUNTRY_PRICING_OPTIONS.map((c) => (
+                    <option key={c.code} value={c.code} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                      {c.flag} {c.name} ({c.currency})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBillingCycle('monthly');
+                    persistBillingCycle('monthly');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                    billingCycle === 'monthly'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBillingCycle('annually');
+                    persistBillingCycle('annually');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                    billingCycle === 'annually'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span>Annual</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                    billingCycle === 'annually'
+                      ? 'bg-emerald-400/20 text-emerald-100'
+                      : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                  }`}>
+                    -20%
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 lg:gap-8 text-left items-stretch">
+          {(() => {
+            const starterQuote = computeOrderTotals(billingCountry, 'starter', billingCycle);
+            const growthQuote = computeOrderTotals(billingCountry, 'growth', billingCycle);
+            const enterpriseQuote = computeOrderTotals(billingCountry, 'enterprise', billingCycle);
 
-            {/* Starter Plan */}
-            <BorderGlow borderRadius={24} colors={['#94a3b8', '#64748b', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-              <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                      {t('plan_starter', 'Starter Plan')}
-                    </span>
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 lg:gap-8 text-left items-stretch">
+
+                {/* Starter Plan */}
+                <BorderGlow borderRadius={24} colors={['#94a3b8', '#64748b', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+                  <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                          {t('plan_starter', PLAN_CATALOG.starter.name)}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
+                          {formatCountryAmount(billingCountry, starterQuote.monthlyEquivalent)}{' '}
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ month</span>
+                        </h3>
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {billingCycle === 'annually'
+                            ? `${formatCountryAmount(billingCountry, starterQuote.baseAmount)} billed yearly`
+                            : 'Billed monthly'}{' '}
+                          • Total w/ {starterQuote.profile.taxLabel}: {formatCountryAmount(billingCountry, starterQuote.totalAmount)}
+                        </p>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {PLAN_CATALOG.starter.shortDesc}
+                      </p>
+                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                      <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+                        {PLAN_CATALOG.starter.features.map((feat) => (
+                          <li key={feat} className="flex items-center gap-2.5">
+                            <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button
+                      onClick={() => handlePlanSelect('starter')}
+                      className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
+                    >
+                      Choose Starter ({formatCountryAmount(billingCountry, starterQuote.totalAmount)})
+                    </button>
                   </div>
-                  <div>
-                    <h3 className="text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
-                      {activeLanguageObj?.currency?.starterPrice || '$299'}{' '}
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ month</span>
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Ideal for single luxury residential towers.
-                  </p>
-                  <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
-                  <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>1 Active Project</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Up to 1,000 AI Conversations/mo</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>RAG Brochure PDF Indexer</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Site Visit Booking Workflow</span>
-                    </li>
-                  </ul>
-                </div>
-                <button
-                  onClick={() => handlePlanSelect('starter')}
-                  className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
+                </BorderGlow>
+
+                {/* Growth Plan (Highlighted) */}
+                <BorderGlow
+                  borderRadius={24}
+                  colors={['#3b82f6', '#8b5cf6', '#60a5fa']}
+                  backgroundColor={darkMode ? '#0b1328' : '#ffffff'}
+                  glowRadius={50}
+                  glowIntensity={1.2}
                 >
-                  Choose Starter Plan & Pay
-                </button>
-              </div>
-            </BorderGlow>
+                  <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                          {t('plan_growth', PLAN_CATALOG.growth.name)}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider">
+                          <Sparkles className="w-3 h-3 text-blue-500 dark:text-blue-400" /> Most Popular
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
+                          {formatCountryAmount(billingCountry, growthQuote.monthlyEquivalent)}{' '}
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ month</span>
+                        </h3>
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {billingCycle === 'annually'
+                            ? `${formatCountryAmount(billingCountry, growthQuote.baseAmount)} billed yearly`
+                            : 'Billed monthly'}{' '}
+                          • Total w/ {growthQuote.profile.taxLabel}: {formatCountryAmount(billingCountry, growthQuote.totalAmount)}
+                        </p>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {PLAN_CATALOG.growth.shortDesc}
+                      </p>
+                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                      <ul className="space-y-3 text-xs text-slate-800 dark:text-white">
+                        {PLAN_CATALOG.growth.features.map((feat, idx) => (
+                          <li key={feat} className="flex items-center gap-2.5">
+                            <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
+                            <span className={idx < 3 ? 'font-semibold' : ''}>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button
+                      onClick={() => handlePlanSelect('growth')}
+                      className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm border border-blue-400/20 shadow-md shadow-blue-950/40 transition cursor-pointer"
+                    >
+                      Start Growth ({formatCountryAmount(billingCountry, growthQuote.totalAmount)})
+                    </button>
+                  </div>
+                </BorderGlow>
 
-            {/* Growth Plan (Highlighted) */}
-            <BorderGlow
-              borderRadius={24}
-              colors={['#3b82f6', '#8b5cf6', '#60a5fa']}
-              backgroundColor={darkMode ? '#0b1328' : '#ffffff'}
-              glowRadius={50}
-              glowIntensity={1.2}
-            >
-              <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
-                      {t('plan_growth', 'Growth Plan')}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-[10px] font-extrabold uppercase tracking-wider">
-                      <Sparkles className="w-3 h-3 text-blue-500 dark:text-blue-400" /> Most Popular
-                    </span>
+                {/* Enterprise Tier */}
+                <BorderGlow borderRadius={24} colors={['#c084fc', '#f472b6', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
+                  <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                          {t('plan_enterprise', PLAN_CATALOG.enterprise.name)}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
+                          {formatCountryAmount(billingCountry, enterpriseQuote.monthlyEquivalent)}{' '}
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ month</span>
+                        </h3>
+                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {billingCycle === 'annually'
+                            ? `${formatCountryAmount(billingCountry, enterpriseQuote.baseAmount)} billed yearly`
+                            : 'Billed monthly'}{' '}
+                          • Total w/ {enterpriseQuote.profile.taxLabel}: {formatCountryAmount(billingCountry, enterpriseQuote.totalAmount)}
+                        </p>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {PLAN_CATALOG.enterprise.shortDesc}
+                      </p>
+                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                      <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+                        {PLAN_CATALOG.enterprise.features.map((feat) => (
+                          <li key={feat} className="flex items-center gap-2.5">
+                            <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button
+                      onClick={() => handlePlanSelect('enterprise')}
+                      className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
+                    >
+                      Choose Enterprise ({formatCountryAmount(billingCountry, enterpriseQuote.totalAmount)})
+                    </button>
                   </div>
-                  <div>
-                    <h3 className="text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
-                      {activeLanguageObj?.currency?.growthPrice || '$599'}{' '}
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ month</span>
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Perfect for multi-phase townships & developers.
-                  </p>
-                  <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
-                  <ul className="space-y-3 text-xs text-slate-800 dark:text-white">
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span className="font-semibold">5 Active Projects</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span className="font-semibold">Up to 5,000 AI Conversations/mo</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span className="font-semibold">24×7 Voice AI Agent</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span>AI Lead Scoring (Hot/Warm/Cold)</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" /> <span>Sales Exec Lead Assignment</span>
-                    </li>
-                  </ul>
-                </div>
-                <button
-                  onClick={() => handlePlanSelect('growth')}
-                  className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm border border-blue-400/20 shadow-md shadow-blue-950/40 transition cursor-pointer"
-                >
-                  Start Growth Plan & Pay
-                </button>
-              </div>
-            </BorderGlow>
+                </BorderGlow>
 
-            {/* Enterprise Tier */}
-            <BorderGlow borderRadius={24} colors={['#c084fc', '#f472b6', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-              <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                      {t('plan_enterprise', 'Enterprise Tier')}
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight notranslate" translate="no">
-                      {activeLanguageObj?.currency?.enterprisePrice || 'Custom Tier'}
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    For large builders & real estate holding firms.
-                  </p>
-                  <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
-                  <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Unlimited Projects & Leads</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Custom CRM Integration (Salesforce)</span>
-                    </li>
-                    <li className="flex items-center gap-2.5">
-                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>Dedicated Account Manager</span>
-                    </li>
-                  </ul>
-                </div>
-                <button
-                  onClick={() => handlePlanSelect('enterprise')}
-                  className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
-                >
-                  Checkout Enterprise Tier
-                </button>
               </div>
-            </BorderGlow>
-
-          </div>
+            );
+          })()}
         </div>
       </section>
 

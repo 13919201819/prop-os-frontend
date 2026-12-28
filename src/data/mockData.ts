@@ -600,53 +600,48 @@ export const mockSubscriptionPlans: SubscriptionPlan[] = [
     name: 'Starter',
     monthlyPrice: 199,
     maxProjects: 1,
-    maxConversations: 1000,
-    maxTeamMembers: 5,
+    maxConversations: 1500,
+    maxTeamMembers: 100,
     features: [
-      '1 Active Project',
-      '1,000 AI Conversations / mo',
-      '5 Sales Executive Licenses',
-      'PDF Brochure & Document Sync',
-      'Basic Lead Capture & Email Alerts',
-      'Standard Dashboard Analytics'
+      '1 Active Project (Flats, Bungalows, or Shops)',
+      '1,500 AI Conversations / mo',
+      'Unlimited Sales Executive Seats',
+      '5 Core PDF Hybrid RAG Knowledge Base',
+      '24×7 Web & WhatsApp Lead Capture',
+      'Site Visit Scheduling Calendar'
     ]
   },
   {
     id: 'plan-growth',
     name: 'Growth',
-    monthlyPrice: 499,
+    monthlyPrice: 399,
     maxProjects: 5,
-    maxConversations: 10000,
-    maxTeamMembers: 15,
+    maxConversations: 7500,
+    maxTeamMembers: 100,
     popular: true,
     features: [
-      '5 Active Projects',
-      '10,000 AI Conversations / mo',
-      '15 Sales Executive Licenses',
-      'Unlimited Document Sync & Learning',
-      'ElevenLabs Voice AI Agent',
-      'Flat Recommendation & Comparison',
-      'AI Lead Scoring (Hot/Warm/Cold)',
-      'WhatsApp & Email Notifications',
-      'CRM Webhook Integration'
+      '5 Active Projects & Multi-Tower Inventory',
+      '7,500 AI Conversations / mo',
+      'Unlimited Sales Executive Seats',
+      '24×7 Voice AI Phone & Web Executive',
+      'Auto Hot / Warm / Cold Lead Scoring',
+      'Lead → Quote → Buyer Pipeline & Admin Metrics',
+      'WhatsApp & Email Notifications'
     ]
   },
   {
     id: 'plan-enterprise',
     name: 'Enterprise',
-    monthlyPrice: 1299,
+    monthlyPrice: 799,
     maxProjects: 'Unlimited',
     maxConversations: 'Unlimited',
     maxTeamMembers: 100,
     features: [
-      'Unlimited Projects & Inventory',
-      'Unlimited AI & Voice Conversations',
-      'Custom White-Label Branding',
-      'Multi-Tenant Sub-Accounts',
-      'Custom Voice Cloning (ElevenLabs)',
-      'Salesforce / HubSpot CRM Sync',
-      'SLA & 24/7 Dedicated Account Manager',
-      'Single Sign-On (SSO / SAML)'
+      'Unlimited Projects, Units & Document Vaults',
+      '50,000+ AI Conversations & Priority Compute',
+      'White-Label Custom Domain & Branding',
+      'Custom CRM Webhooks (Salesforce / HubSpot / Zoho)',
+      'Dedicated Solutions Architect & 99.99% SLA'
     ]
   }
 ];

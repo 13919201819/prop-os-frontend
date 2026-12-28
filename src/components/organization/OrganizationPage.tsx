@@ -33,6 +33,15 @@ import { Tenant, UserRole } from '../../types';
 import { apiService, resolveCdnAssetUrl, authenticatedFetch } from '../../lib/api';
 import { validateEmail, validatePhone, sanitizePhoneInput, blockNonPhoneKeyDown } from '../../lib/validators';
 import { ActionFeedbackModal, ActionFeedbackData } from '../ui/ActionFeedbackModal';
+import { CountryCode } from '../../types/payment';
+import {
+  COUNTRY_PRICING_OPTIONS,
+  PLAN_CATALOG,
+  computeOrderTotals,
+  formatCountryAmount,
+  getInitialBillingCountry,
+  persistBillingCountry,
+} from '../../lib/pricing';
 
 const getMemberInitials = (name?: string) => {
   const parts = String(name || 'MB').trim().split(/\s+/).filter(Boolean);
@@ -77,13 +86,7 @@ export const OrganizationPage: React.FC<{ initialTab?: 'profile' | 'users' | 'bi
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'users' | 'billing'>(initialTab);
-  const [billingCountry, setBillingCountry] = useState<string>(() => {
-    try {
-      return localStorage.getItem('propsales_billing_country') || 'IN';
-    } catch {
-      return 'IN';
-    }
-  });
+  const [billingCountry, setBillingCountry] = useState<CountryCode>(() => getInitialBillingCountry());
   const [preferredMethod, setPreferredMethod] = useState<string>(() => {
     try {
       return localStorage.getItem('propsales_preferred_pay_method') || 'razorpay';
@@ -806,120 +809,168 @@ export const OrganizationPage: React.FC<{ initialTab?: 'profile' | 'users' | 'bi
 
           {/* 2. Choose Plan & Complete Payment */}
           <div className="space-y-4">
-            <div>
-              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Zap className="w-5 h-5 text-amber-500 fill-amber-500" />
-                Choose Subscription Plan &amp; Activate
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Click any tier below to complete checkout and activate immediately.
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Zap className="w-5 h-5 text-amber-500 fill-amber-500" />
+                  Choose Subscription Plan &amp; Activate
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Prices shown in your billing region ({billingCountry}) match Razorpay checkout exactly.
+                </p>
+              </div>
+              <select
+                aria-label="Billing country for subscription plans"
+                value={billingCountry}
+                onChange={(e) => {
+                  const nextC = e.target.value as CountryCode;
+                  setBillingCountry(nextC);
+                  persistBillingCountry(nextC);
+                  setPreferredMethod(nextC === 'IN' ? 'razorpay' : 'card');
+                }}
+                className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              >
+                {COUNTRY_PRICING_OPTIONS.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.flag} {c.name} ({c.currency})
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Starter Plan */}
-              {(() => {
-                const isThisPaid = isPaidSubscriber && (activeSubscription.planId === 'starter' || activeTenant?.plan === 'Starter');
-                return (
-                  <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-sm flex flex-col justify-between">
-                    <div className="space-y-3">
-                      <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        {isThisPaid ? 'Active Paid Plan' : isTrialActive ? 'Available to Activate' : 'Starter License'}
-                      </span>
-                      <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">Starter Plan</h4>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-black text-slate-900 dark:text-white">₹24,999</span>
-                        <span className="text-xs text-slate-400 font-semibold">/ month (save 20% yearly)</span>
-                      </div>
-                      <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /><span>1 Active Real Estate Project</span></li>
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /><span>Unlimited Sales Exec Seats</span></li>
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /><span>WhatsApp &amp; Web AI Concierge</span></li>
-                      </ul>
-                    </div>
-                    {isThisPaid ? (
-                      <div className="w-full py-2.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-xs text-center">
-                        ✓ Current Paid Plan
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openPaymentModal('starter')}
-                        className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm transition cursor-pointer"
-                      >
-                        Pay &amp; Activate Starter
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
+            {(() => {
+              const starterQ = computeOrderTotals(billingCountry, 'starter', 'monthly');
+              const growthQ = computeOrderTotals(billingCountry, 'growth', 'monthly');
+              const enterpriseQ = computeOrderTotals(billingCountry, 'enterprise', 'monthly');
 
-              {/* Growth Plan */}
-              {(() => {
-                const isThisPaid = isPaidSubscriber && (activeSubscription.planId === 'growth' || activeTenant?.plan === 'Growth');
-                return (
-                  <div className="p-6 rounded-3xl bg-gradient-to-b from-brand-950/40 via-slate-900 to-slate-900 border-2 border-brand-500 space-y-5 shadow-xl flex flex-col justify-between relative overflow-hidden">
-                    <div className="absolute top-0 right-0 bg-brand-500 text-white text-[10px] font-black uppercase px-3 py-1 rounded-bl-xl tracking-wider">
-                      Most Popular
-                    </div>
-                    <div className="space-y-3">
-                      <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-brand-500/20 text-brand-300 border border-brand-500/30">
-                        {isThisPaid ? 'Active Paid Plan' : '⭐ Recommended Plan'}
-                      </span>
-                      <h4 className="text-lg font-extrabold text-white">Growth Plan</h4>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-black text-white">₹49,999</span>
-                        <span className="text-xs text-slate-300 font-semibold">/ month</span>
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {/* Starter Plan */}
+                  {(() => {
+                    const isThisPaid = isPaidSubscriber && (activeSubscription.planId === 'starter' || activeTenant?.plan === 'Starter');
+                    return (
+                      <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-sm flex flex-col justify-between">
+                        <div className="space-y-3">
+                          <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {isThisPaid ? 'Active Paid Plan' : isTrialActive ? 'Available to Activate' : 'Starter License'}
+                          </span>
+                          <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">{PLAN_CATALOG.starter.name}</h4>
+                          <div>
+                            <div className="flex items-baseline gap-1">
+                              <span className="text-2xl font-black text-slate-900 dark:text-white">
+                                {formatCountryAmount(billingCountry, starterQ.baseAmount)}
+                              </span>
+                              <span className="text-xs text-slate-400 font-semibold">/ month</span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              w/ {starterQ.profile.taxLabel}: {formatCountryAmount(billingCountry, starterQ.totalAmount)} (save 20% yearly)
+                            </p>
+                          </div>
+                          <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            {PLAN_CATALOG.starter.features.slice(0, 4).map((f) => (
+                              <li key={f} className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /><span>{f}</span></li>
+                            ))}
+                          </ul>
+                        </div>
+                        {isThisPaid ? (
+                          <div className="w-full py-2.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-xs text-center">
+                            ✓ Current Paid Plan
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openPaymentModal('starter')}
+                            className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm transition cursor-pointer"
+                          >
+                            Pay {formatCountryAmount(billingCountry, starterQ.totalAmount)} &amp; Activate
+                          </button>
+                        )}
                       </div>
-                      <ul className="space-y-2 text-xs text-slate-200 pt-2 border-t border-brand-500/30">
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /><span>Up to 5 Active Projects</span></li>
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /><span>Admin Revenue &amp; Conversion Analytics</span></li>
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /><span>Custom WhatsApp &amp; Quote Pipeline</span></li>
-                      </ul>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openPaymentModal('growth')}
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-black text-xs shadow-lg transition cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      <Zap className="w-4 h-4 fill-slate-950" />
-                      <span>{isThisPaid ? '✓ Active Plan (Renew / Change)' : 'Pay & Activate Growth'}</span>
-                    </button>
-                  </div>
-                );
-              })()}
+                    );
+                  })()}
 
-              {/* Enterprise Plan */}
-              {(() => {
-                const isThisPaid = isPaidSubscriber && (activeSubscription.planId === 'enterprise' || activeTenant?.plan === 'Enterprise');
-                return (
-                  <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-sm flex flex-col justify-between">
-                    <div className="space-y-3">
-                      <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-purple-500/10 text-purple-500 border border-purple-500/20">
-                        {isThisPaid ? 'Active Paid Plan' : '👑 Enterprise'}
-                      </span>
-                      <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">Enterprise Builder</h4>
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-2xl font-black text-slate-900 dark:text-white">₹1,24,999</span>
-                        <span className="text-xs text-slate-400 font-semibold">/ month</span>
+                  {/* Growth Plan */}
+                  {(() => {
+                    const isThisPaid = isPaidSubscriber && (activeSubscription.planId === 'growth' || activeTenant?.plan === 'Growth');
+                    return (
+                      <div className="p-6 rounded-3xl bg-gradient-to-b from-brand-950/40 via-slate-900 to-slate-900 border-2 border-brand-500 space-y-5 shadow-xl flex flex-col justify-between relative overflow-hidden">
+                        <div className="absolute top-0 right-0 bg-brand-500 text-white text-[10px] font-black uppercase px-3 py-1 rounded-bl-xl tracking-wider">
+                          Most Popular
+                        </div>
+                        <div className="space-y-3">
+                          <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-brand-500/20 text-brand-300 border border-brand-500/30">
+                            {isThisPaid ? 'Active Paid Plan' : '⭐ Recommended Plan'}
+                          </span>
+                          <h4 className="text-lg font-extrabold text-white">{PLAN_CATALOG.growth.name}</h4>
+                          <div>
+                            <div className="flex items-baseline gap-1">
+                              <span className="text-2xl font-black text-white">
+                                {formatCountryAmount(billingCountry, growthQ.baseAmount)}
+                              </span>
+                              <span className="text-xs text-slate-300 font-semibold">/ month</span>
+                            </div>
+                            <p className="text-[11px] text-slate-300">
+                              w/ {growthQ.profile.taxLabel}: {formatCountryAmount(billingCountry, growthQ.totalAmount)} (save 20% yearly)
+                            </p>
+                          </div>
+                          <ul className="space-y-2 text-xs text-slate-200 pt-2 border-t border-brand-500/30">
+                            {PLAN_CATALOG.growth.features.slice(0, 4).map((f) => (
+                              <li key={f} className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /><span>{f}</span></li>
+                            ))}
+                          </ul>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openPaymentModal('growth')}
+                          className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-black text-xs shadow-lg transition cursor-pointer flex items-center justify-center gap-2"
+                        >
+                          <Zap className="w-4 h-4 fill-slate-950" />
+                          <span>{isThisPaid ? '✓ Active Plan (Renew / Change)' : `Pay ${formatCountryAmount(billingCountry, growthQ.totalAmount)} & Activate`}</span>
+                        </button>
                       </div>
-                      <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-purple-500 shrink-0" /><span>Unlimited Projects &amp; AI Memory</span></li>
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-purple-500 shrink-0" /><span>Custom API Webhooks &amp; Dedicated Support</span></li>
-                        <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-purple-500 shrink-0" /><span>99.99% Uptime SLA</span></li>
-                      </ul>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openPaymentModal('enterprise')}
-                      className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-extrabold text-xs shadow-md transition cursor-pointer"
-                    >
-                      {isThisPaid ? '✓ Current Paid Plan' : 'Pay & Activate Enterprise'}
-                    </button>
-                  </div>
-                );
-              })()}
-            </div>
+                    );
+                  })()}
+
+                  {/* Enterprise Plan */}
+                  {(() => {
+                    const isThisPaid = isPaidSubscriber && (activeSubscription.planId === 'enterprise' || activeTenant?.plan === 'Enterprise');
+                    return (
+                      <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 shadow-sm flex flex-col justify-between">
+                        <div className="space-y-3">
+                          <span className="px-3 py-1 rounded-full text-[10px] font-extrabold bg-purple-500/10 text-purple-500 border border-purple-500/20">
+                            {isThisPaid ? 'Active Paid Plan' : '👑 Enterprise'}
+                          </span>
+                          <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">{PLAN_CATALOG.enterprise.name}</h4>
+                          <div>
+                            <div className="flex items-baseline gap-1">
+                              <span className="text-2xl font-black text-slate-900 dark:text-white">
+                                {formatCountryAmount(billingCountry, enterpriseQ.baseAmount)}
+                              </span>
+                              <span className="text-xs text-slate-400 font-semibold">/ month</span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              w/ {enterpriseQ.profile.taxLabel}: {formatCountryAmount(billingCountry, enterpriseQ.totalAmount)} (save 20% yearly)
+                            </p>
+                          </div>
+                          <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            {PLAN_CATALOG.enterprise.features.slice(0, 4).map((f) => (
+                              <li key={f} className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-purple-500 shrink-0" /><span>{f}</span></li>
+                            ))}
+                          </ul>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openPaymentModal('enterprise')}
+                          className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-extrabold text-xs shadow-md transition cursor-pointer"
+                        >
+                          {isThisPaid ? '✓ Current Paid Plan' : `Pay ${formatCountryAmount(billingCountry, enterpriseQ.totalAmount)} & Activate`}
+                        </button>
+                      </div>
+                    );
+                  })()}
+                </div>
+              );
+            })()}
           </div>
 
           {/* 3. Payment Settings & Real Billing Invoices */}
@@ -942,8 +993,9 @@ export const OrganizationPage: React.FC<{ initialTab?: 'profile' | 'users' | 'bi
                   <select
                     value={billingCountry}
                     onChange={(e) => {
-                      const nextC = e.target.value;
+                      const nextC = e.target.value as CountryCode;
                       setBillingCountry(nextC);
+                      persistBillingCountry(nextC);
                       setPreferredMethod(nextC === 'IN' ? 'razorpay' : 'card');
                     }}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold"

@@ -23,123 +23,24 @@ import { apiService } from '../../lib/api';
 import { ENV } from '../../lib/env';
 import {
   CountryCode,
-  PaymentRegion,
   PaymentMethod,
   SubscriptionPlanId,
   PaymentTransaction,
 } from '../../types/payment';
+import {
+  COUNTRY_PRICING_OPTIONS,
+  PLAN_CATALOG,
+  computeOrderTotals,
+  formatCountryAmount,
+  getInitialBillingCountry,
+  getInitialBillingCycle,
+  persistBillingCountry,
+  persistBillingCycle,
+} from '../../lib/pricing';
 
 interface PaymentCheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
-}
-
-interface CountryMeta {
-  code: CountryCode;
-  flag: string;
-  name: string;
-  region: PaymentRegion;
-  currency: 'INR' | 'USD' | 'AED' | 'GBP' | 'SGD' | 'EUR';
-  symbol: string;
-  fxFromUsd: number;
-  taxLabel: string;
-  taxRate: number;
-  methods: PaymentMethod[];
-  defaultMethod: PaymentMethod;
-}
-
-const COUNTRY_OPTIONS: CountryMeta[] = [
-  {
-    code: 'IN',
-    flag: '🇮🇳',
-    name: 'India',
-    region: 'india',
-    currency: 'INR',
-    symbol: '₹',
-    fxFromUsd: 83.5,
-    taxLabel: 'GST (18%)',
-    taxRate: 0.18,
-    methods: ['razorpay', 'upi', 'card', 'netbanking'],
-    defaultMethod: 'razorpay',
-  },
-  {
-    code: 'US',
-    flag: '🇺🇸',
-    name: 'United States',
-    region: 'international',
-    currency: 'USD',
-    symbol: '$',
-    fxFromUsd: 1,
-    taxLabel: 'US Sales Tax (5%)',
-    taxRate: 0.05,
-    methods: ['card', 'razorpay', 'paypal', 'applepay'],
-    defaultMethod: 'card',
-  },
-  {
-    code: 'AE',
-    flag: '🇦🇪',
-    name: 'United Arab Emirates',
-    region: 'international',
-    currency: 'AED',
-    symbol: 'AED ',
-    fxFromUsd: 3.67,
-    taxLabel: 'UAE VAT (5%)',
-    taxRate: 0.05,
-    methods: ['card', 'razorpay', 'applepay'],
-    defaultMethod: 'card',
-  },
-  {
-    code: 'GB',
-    flag: '🇬🇧',
-    name: 'United Kingdom',
-    region: 'international',
-    currency: 'GBP',
-    symbol: '£',
-    fxFromUsd: 0.79,
-    taxLabel: 'UK VAT (20%)',
-    taxRate: 0.2,
-    methods: ['card', 'razorpay', 'paypal', 'applepay'],
-    defaultMethod: 'card',
-  },
-  {
-    code: 'SG',
-    flag: '🇸🇬',
-    name: 'Singapore',
-    region: 'international',
-    currency: 'SGD',
-    symbol: 'S$',
-    fxFromUsd: 1.34,
-    taxLabel: 'Singapore GST (9%)',
-    taxRate: 0.09,
-    methods: ['card', 'razorpay', 'applepay'],
-    defaultMethod: 'card',
-  },
-  {
-    code: 'EU',
-    flag: '🇪🇺',
-    name: 'Europe / Other',
-    region: 'international',
-    currency: 'EUR',
-    symbol: '€',
-    fxFromUsd: 0.92,
-    taxLabel: 'VAT (15%)',
-    taxRate: 0.15,
-    methods: ['card', 'paypal', 'razorpay'],
-    defaultMethod: 'card',
-  },
-];
-
-function detectInitialCountry(): CountryCode {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    if (tz.includes('Kolkata') || tz.includes('Calcutta')) return 'IN';
-    if (tz.includes('Dubai')) return 'AE';
-    if (tz.includes('Singapore')) return 'SG';
-    if (tz.includes('London')) return 'GB';
-    if (tz.startsWith('Europe/')) return 'EU';
-    if (tz.startsWith('America/')) return 'US';
-  } catch { }
-  return 'IN';
 }
 
 function loadRazorpayScript(): Promise<boolean> {
@@ -158,10 +59,10 @@ function loadRazorpayScript(): Promise<boolean> {
 export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOpen, onClose }) => {
   const { selectedPlanForPayment, addTransaction, activeTenant, currentUser, reloadTenantData, isAuthenticated } = useApp();
 
-  const [countryCode, setCountryCode] = useState<CountryCode>(detectInitialCountry);
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('monthly');
+  const [countryCode, setCountryCode] = useState<CountryCode>(() => getInitialBillingCountry());
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>(() => getInitialBillingCycle());
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlanId>(selectedPlanForPayment || 'growth');
-  const activeCountry = COUNTRY_OPTIONS.find((c) => c.code === countryCode) || COUNTRY_OPTIONS[0];
+  const activeCountry = COUNTRY_PRICING_OPTIONS.find((c) => c.code === countryCode) || COUNTRY_PRICING_OPTIONS[0];
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(activeCountry.defaultMethod);
 
   const [checkoutStep, setCheckoutStep] = useState<'details' | 'otp' | 'upi_waiting' | 'success'>('details');
@@ -195,8 +96,11 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
     if (!isOpen) return;
     setErrorMsg(null);
     setCheckoutStep('details');
+    const initialCountry = getInitialBillingCountry();
+    setCountryCode(initialCountry);
+    setBillingCycle(getInitialBillingCycle());
     apiService
-      .getPaymentConfig(countryCode)
+      .getPaymentConfig(initialCountry)
       .then((cfg) => {
         if (cfg) {
           setGatewayConfig({
@@ -233,19 +137,11 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
   if (!isOpen) return null;
 
   const isAnnual = billingCycle === 'annually';
-  const planPricing = {
-    starter: { name: 'Starter Plan', inrMonthly: 24999, usdMonthly: 299, projects: 1, conversations: 1000 },
-    growth: { name: 'Growth Plan', inrMonthly: 49999, usdMonthly: 599, projects: 5, conversations: 5000 },
-    enterprise: { name: 'Enterprise Plan', inrMonthly: 124999, usdMonthly: 1499, projects: 99, conversations: 50000 },
-  }[selectedPlan];
-
-  const monthlyInLocal =
-    activeCountry.currency === 'INR'
-      ? planPricing.inrMonthly
-      : Math.round(planPricing.usdMonthly * activeCountry.fxFromUsd);
-  const rawBase = isAnnual ? Math.round(monthlyInLocal * 12 * 0.8) : monthlyInLocal;
-  const taxAmount = Math.round(rawBase * activeCountry.taxRate);
-  const totalAmount = Math.round(rawBase + taxAmount);
+  const orderTotals = computeOrderTotals(countryCode, selectedPlan, billingCycle);
+  const planPricing = orderTotals.plan;
+  const rawBase = orderTotals.baseAmount;
+  const taxAmount = orderTotals.taxAmount;
+  const totalAmount = orderTotals.totalAmount;
 
   function getPaymentMethodLabel(method: PaymentMethod): string {
     switch (method) {
@@ -567,10 +463,27 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
                 </label>
                 <select
                   value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value as CountryCode)}
+                  onChange={(e) => {
+                    const nextC = e.target.value as CountryCode;
+                    setCountryCode(nextC);
+                    persistBillingCountry(nextC);
+                    apiService
+                      .getPaymentConfig(nextC)
+                      .then((cfg) => {
+                        if (cfg) {
+                          setGatewayConfig({
+                            razorpay_enabled: Boolean(cfg.razorpay_enabled),
+                            razorpay_configured: Boolean(cfg.razorpay_configured),
+                            razorpay_key_id: String(cfg.razorpay_key_id || ''),
+                            razorpay_mode: cfg.razorpay_mode || 'test',
+                          });
+                        }
+                      })
+                      .catch(() => null);
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0a0f1d] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                 >
-                  {COUNTRY_OPTIONS.map((c) => (
+                  {COUNTRY_PRICING_OPTIONS.map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.flag} {c.name} — {c.currency} ({c.taxLabel})
                     </option>
@@ -591,7 +504,11 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
                 </div>
                 <button
                   type="button"
-                  onClick={() => setBillingCycle((b) => (b === 'monthly' ? 'annually' : 'monthly'))}
+                  onClick={() => {
+                    const nextCycle = billingCycle === 'monthly' ? 'annually' : 'monthly';
+                    setBillingCycle(nextCycle);
+                    persistBillingCycle(nextCycle);
+                  }}
                   className={`w-12 h-6 rounded-full p-1 transition-colors cursor-pointer ${
                     isAnnual ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
@@ -607,19 +524,8 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
                 </label>
                 <div className="space-y-2">
                   {(['starter', 'growth', 'enterprise'] as SubscriptionPlanId[]).map((pId) => {
-                    const pBase =
-                      pId === 'starter'
-                        ? activeCountry.currency === 'INR'
-                          ? 24999
-                          : Math.round(299 * activeCountry.fxFromUsd)
-                        : pId === 'growth'
-                        ? activeCountry.currency === 'INR'
-                          ? 49999
-                          : Math.round(599 * activeCountry.fxFromUsd)
-                        : activeCountry.currency === 'INR'
-                        ? 124999
-                        : Math.round(1499 * activeCountry.fxFromUsd);
-                    const pLabel = pId === 'starter' ? 'Starter Plan' : pId === 'growth' ? 'Growth Plan' : 'Enterprise Tier';
+                    const tierQuote = computeOrderTotals(countryCode, pId, billingCycle);
+                    const pInfo = PLAN_CATALOG[pId];
 
                     return (
                       <div
@@ -640,15 +546,14 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
                             {selectedPlan === pId && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                           </div>
                           <div>
-                            <h4 className="text-xs font-bold">{pLabel}</h4>
+                            <h4 className="text-xs font-bold">{pInfo.name}</h4>
                             <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                              {pId === 'starter' ? '1 Project' : pId === 'growth' ? '5 Projects' : 'Unlimited Projects'}
+                              {pInfo.projectLimitLabel}
                             </p>
                           </div>
                         </div>
                         <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400">
-                          {activeCountry.symbol}
-                          {pBase.toLocaleString()}/mo
+                          {formatCountryAmount(countryCode, tierQuote.monthlyEquivalent)}/mo
                         </span>
                       </div>
                     );
