@@ -24,15 +24,15 @@ export interface LanguageOption {
 }
 
 export const SUPPORTED_LANGUAGES: LanguageOption[] = [
-  { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧', flagUrl: publicAsset('/flags/gb.png'), dir: 'ltr', currency: { code: 'USD', symbol: '$', starterPrice: '$49', growthPrice: '$79', enterprisePrice: '$119' } },
-  { code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦', flagUrl: publicAsset('/flags/sa.png'), dir: 'ltr', currency: { code: 'AED', symbol: 'AED ', starterPrice: 'AED 179', growthPrice: 'AED 289', enterprisePrice: 'AED 439' } },
-  { code: 'zh', name: 'Mandarin Chinese', nativeName: '中文 (普通话)', flag: '🇨🇳', flagUrl: publicAsset('/flags/cn.png'), dir: 'ltr', currency: { code: 'CNY', symbol: '¥', starterPrice: '¥355', growthPrice: '¥575', enterprisePrice: '¥865' } },
-  { code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵', flagUrl: publicAsset('/flags/jp.png'), dir: 'ltr', currency: { code: 'JPY', symbol: '¥', starterPrice: '¥7,450', growthPrice: '¥11,990', enterprisePrice: '¥18,100' } },
-  { code: 'ru', name: 'Russian', nativeName: 'Русский', flag: '🇷🇺', flagUrl: publicAsset('/flags/ru.png'), dir: 'ltr', currency: { code: 'RUB', symbol: '₽', starterPrice: '₽4,650', growthPrice: '₽7,490', enterprisePrice: '₽11,290' } },
-  { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸', flagUrl: publicAsset('/flags/es.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€45', growthPrice: '€73', enterprisePrice: '€109' } },
-  { code: 'fr', name: 'French', nativeName: 'Français', flag: '🇫🇷', flagUrl: publicAsset('/flags/fr.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€45', growthPrice: '€73', enterprisePrice: '€109' } },
-  { code: 'de', name: 'German', nativeName: 'Deutsch', flag: '🇩🇪', flagUrl: publicAsset('/flags/de.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€45', growthPrice: '€73', enterprisePrice: '€109' } },
-  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳', flagUrl: publicAsset('/flags/in.png'), dir: 'ltr', currency: { code: 'INR', symbol: '₹', starterPrice: '₹3,499', growthPrice: '₹5,499', enterprisePrice: '₹7,999' } }
+  { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧', flagUrl: publicAsset('/flags/gb.png'), dir: 'ltr', currency: { code: 'USD', symbol: '$', starterPrice: '$79', growthPrice: '$149', enterprisePrice: '$249' } },
+  { code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦', flagUrl: publicAsset('/flags/sa.png'), dir: 'ltr', currency: { code: 'AED', symbol: 'AED ', starterPrice: 'AED 289', growthPrice: 'AED 549', enterprisePrice: 'AED 915' } },
+  { code: 'zh', name: 'Mandarin Chinese', nativeName: '中文 (普通话)', flag: '🇨🇳', flagUrl: publicAsset('/flags/cn.png'), dir: 'ltr', currency: { code: 'CNY', symbol: '¥', starterPrice: '¥575', growthPrice: '¥1,080', enterprisePrice: '¥1,800' } },
+  { code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵', flagUrl: publicAsset('/flags/jp.png'), dir: 'ltr', currency: { code: 'JPY', symbol: '¥', starterPrice: '¥11,990', growthPrice: '¥22,600', enterprisePrice: '¥37,800' } },
+  { code: 'ru', name: 'Russian', nativeName: 'Русский', flag: '🇷🇺', flagUrl: publicAsset('/flags/ru.png'), dir: 'ltr', currency: { code: 'RUB', symbol: '₽', starterPrice: '₽7,490', growthPrice: '₽14,150', enterprisePrice: '₽23,650' } },
+  { code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸', flagUrl: publicAsset('/flags/es.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€73', growthPrice: '€139', enterprisePrice: '€229' } },
+  { code: 'fr', name: 'French', nativeName: 'Français', flag: '🇫🇷', flagUrl: publicAsset('/flags/fr.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€73', growthPrice: '€139', enterprisePrice: '€229' } },
+  { code: 'de', name: 'German', nativeName: 'Deutsch', flag: '🇩🇪', flagUrl: publicAsset('/flags/de.png'), dir: 'ltr', currency: { code: 'EUR', symbol: '€', starterPrice: '€73', growthPrice: '€139', enterprisePrice: '€229' } },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳', flagUrl: publicAsset('/flags/in.png'), dir: 'ltr', currency: { code: 'INR', symbol: '₹', starterPrice: '₹3,499', growthPrice: '₹5,999', enterprisePrice: '₹8,449' } }
 ];
 
 export interface DetectedCountryInfo {

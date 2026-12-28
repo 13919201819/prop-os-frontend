@@ -81,7 +81,7 @@ export const TrialExpiredPaywallModal: React.FC<TrialExpiredPaywallModalProps> =
       planId: 'growth',
       planName: 'Growth Plan',
       region: 'india',
-      amount: 6489,
+      amount: 7079,
       currency: 'INR',
       paymentMethod: 'upi',
       paymentMethodLabel: 'UPI Instant Upgrade',
@@ -90,8 +90,8 @@ export const TrialExpiredPaywallModal: React.FC<TrialExpiredPaywallModalProps> =
       customerName: activeTenant?.name || 'Builder Admin',
       customerEmail,
       companyName: activeTenant?.name || 'Builder Workspace',
-      baseAmount: 5499,
-      taxAmount: 990,
+      baseAmount: 5999,
+      taxAmount: 1080,
     });
   };
 

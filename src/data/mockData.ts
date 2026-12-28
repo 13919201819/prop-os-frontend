@@ -598,50 +598,49 @@ export const mockSubscriptionPlans: SubscriptionPlan[] = [
   {
     id: 'plan-starter',
     name: 'Starter',
-    monthlyPrice: 49,
+    monthlyPrice: 79,
     maxProjects: 1,
-    maxConversations: 1500,
-    maxTeamMembers: 100,
+    maxConversations: 1000,
+    maxTeamMembers: 5,
     features: [
       '1 Active Project (Flats, Bungalows, or Shops)',
-      '1,500 AI Conversations / mo',
-      'Unlimited Sales Executive Seats',
+      '1,000 AI Conversations / mo',
+      'Up to 5 Sales Executive Seats',
       '5 Core PDF Hybrid RAG Knowledge Base',
       '24×7 Web & WhatsApp Lead Capture',
-      'Site Visit Scheduling Calendar'
+      'Unit Inventory & Site Visit Calendar'
     ]
   },
   {
     id: 'plan-growth',
     name: 'Growth',
-    monthlyPrice: 79,
+    monthlyPrice: 149,
     maxProjects: 5,
-    maxConversations: 7500,
-    maxTeamMembers: 100,
+    maxConversations: 4000,
+    maxTeamMembers: 20,
     popular: true,
     features: [
-      '5 Active Projects & Multi-Tower Inventory',
-      '7,500 AI Conversations / mo',
-      'Unlimited Sales Executive Seats',
-      '24×7 Voice AI Phone & Web Executive',
-      'Auto Hot / Warm / Cold Lead Scoring',
-      'Lead → Quote → Buyer Pipeline & Admin Metrics',
-      'WhatsApp & Email Notifications'
+      'Up to 5 Active Projects & Bulk CSV Inventory',
+      '4,000 AI Conversations / mo',
+      'Up to 20 Sales Executive Seats',
+      'Voice AI (TTS) + Web & WhatsApp Concierge',
+      'Auto Hot / Warm / Cold Lead Scoring & HITL',
+      'Lead → Quote → Buyer Pipeline & Admin Metrics'
     ]
   },
   {
     id: 'plan-enterprise',
     name: 'Enterprise',
-    monthlyPrice: 119,
+    monthlyPrice: 249,
     maxProjects: 'Unlimited',
     maxConversations: 'Unlimited',
     maxTeamMembers: 100,
     features: [
-      'Unlimited Projects, Units & Document Vaults',
-      '50,000+ AI Conversations & Priority Compute',
-      'White-Label Custom Domain & Branding',
-      'Custom CRM Webhooks (Salesforce / HubSpot / Zoho)',
-      'Dedicated Solutions Architect & 99.99% SLA'
+      'Unlimited Projects, Units & 5-PDF Vector Vaults',
+      '15,000 AI Conversations / mo + Priority Compute',
+      'Unlimited Sales Executive Seats & Role Controls',
+      'Custom Branded Widget, CDN Assets & Admin Analytics',
+      'Priority Support & 99.9% Uptime SLA'
     ]
   }
 ];

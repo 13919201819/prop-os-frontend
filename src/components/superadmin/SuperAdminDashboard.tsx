@@ -226,9 +226,9 @@ export const SuperAdminDashboard: React.FC<{ activeTab?: string }> = ({ activeTa
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             />
             <select className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
-              <option>Growth Tier ($79/mo)</option>
-              <option>Enterprise Tier ($119/mo)</option>
-              <option>Starter Tier ($49/mo)</option>
+              <option>Growth Tier ($149/mo)</option>
+              <option>Enterprise Tier ($249/mo)</option>
+              <option>Starter Tier ($79/mo)</option>
             </select>
             <div className="flex gap-2 justify-end pt-2">
               <button
