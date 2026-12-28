@@ -156,7 +156,7 @@ function loadRazorpayScript(): Promise<boolean> {
 }
 
 export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOpen, onClose }) => {
-  const { selectedPlanForPayment, addTransaction, activeTenant, currentUser, reloadTenantData } = useApp();
+  const { selectedPlanForPayment, addTransaction, activeTenant, currentUser, reloadTenantData, isAuthenticated } = useApp();
 
   const [countryCode, setCountryCode] = useState<CountryCode>(detectInitialCountry);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('monthly');
@@ -179,9 +179,36 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
   const [upiTimer, setUpiTimer] = useState(300);
   const [pendingOrder, setPendingOrder] = useState<any>(null);
   const [completedTx, setCompletedTx] = useState<PaymentTransaction | null>(null);
+  const [gatewayConfig, setGatewayConfig] = useState<{
+    razorpay_enabled: boolean;
+    razorpay_configured: boolean;
+    razorpay_key_id: string;
+    razorpay_mode: 'live' | 'test_key' | 'test';
+  } | null>(null);
 
-  const envRzpKey = ENV.RAZORPAY_KEY_ID;
+  const envRzpKey = (gatewayConfig?.razorpay_key_id || ENV.RAZORPAY_KEY_ID || '').trim();
+  const isRazorpayConfigured = Boolean(gatewayConfig?.razorpay_configured || envRzpKey);
+  const isLiveGateway = gatewayConfig?.razorpay_mode === 'live' || envRzpKey.startsWith('rzp_live_');
   const envUpiVpa = ENV.UPI_MERCHANT_VPA;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setErrorMsg(null);
+    setCheckoutStep('details');
+    apiService
+      .getPaymentConfig(countryCode)
+      .then((cfg) => {
+        if (cfg) {
+          setGatewayConfig({
+            razorpay_enabled: Boolean(cfg.razorpay_enabled),
+            razorpay_configured: Boolean(cfg.razorpay_configured),
+            razorpay_key_id: String(cfg.razorpay_key_id || ''),
+            razorpay_mode: cfg.razorpay_mode || 'test',
+          });
+        }
+      })
+      .catch(() => null);
+  }, [isOpen, countryCode]);
 
   useEffect(() => {
     if (selectedPlanForPayment) {
@@ -308,7 +335,16 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
     e.preventDefault();
     setErrorMsg(null);
 
-    if (paymentMethod === 'card') {
+    if (!isAuthenticated) {
+      setErrorMsg('Please sign in or create your builder account before activating a paid subscription.');
+      return;
+    }
+
+    // Only validate raw card/VPA inputs when falling back to local non-Razorpay sandbox mode
+    const usesHostedRazorpay =
+      isRazorpayConfigured && ['razorpay', 'upi', 'card', 'netbanking'].includes(paymentMethod);
+
+    if (!usesHostedRazorpay && paymentMethod === 'card') {
       const digits = cardDetails.number.replace(/\D/g, '');
       if (digits.length < 12) {
         setErrorMsg('Enter a valid Credit / Debit Card number (at least 12 digits).');
@@ -324,7 +360,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
       }
     }
 
-    if (paymentMethod === 'upi' && vpaHandle.trim() && !vpaHandle.includes('@')) {
+    if (!usesHostedRazorpay && paymentMethod === 'upi' && vpaHandle.trim() && !vpaHandle.includes('@')) {
       setErrorMsg('Enter a valid UPI ID / VPA (for example, name@okicici or mobile@ybl).');
       return;
     }
@@ -348,39 +384,63 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
       });
       setPendingOrder(orderRes);
 
-      const rzpKey = (orderRes?.key_id || envRzpKey || '').trim();
-      const shouldOpenLiveRazorpay = paymentMethod === 'razorpay' && Boolean(rzpKey);
+      const rzpKey = String(orderRes?.key_id || envRzpKey || '').trim();
+      const isGatewayOrder = orderRes?.gateway_mode === 'live' || orderRes?.gateway_mode === 'test_key';
+      const shouldOpenRazorpay =
+        Boolean(rzpKey) &&
+        (isGatewayOrder || ['razorpay', 'upi', 'card', 'netbanking'].includes(paymentMethod));
 
-      if (shouldOpenLiveRazorpay) {
+      if (shouldOpenRazorpay) {
         const sdkLoaded = await loadRazorpayScript();
-        if (sdkLoaded && (window as any).Razorpay) {
-          const rzpOptions = {
-            key: rzpKey,
-            amount: orderRes.amount_minor,
-            currency: orderRes.currency,
-            name: orderRes.upi_merchant_name || 'PropOS Platform',
-            description: `${planPricing.name} (${billingCycle})`,
-            order_id: orderRes.order_id,
-            prefill: {
-              name: cardDetails.name || currentUser?.name || '',
-              email: currentUser?.email || activeTenant?.contactEmail || '',
-            },
-            theme: { color: '#0284c7' },
-            handler: (resp: any) => {
-              finalizeVerifiedPayment({
-                razorpay_order_id: resp.razorpay_order_id,
-                razorpay_payment_id: resp.razorpay_payment_id,
-                razorpay_signature: resp.razorpay_signature,
-              });
-            },
-            modal: {
-              ondismiss: () => setIsProcessing(false),
-            },
-          };
-          const rzp = new (window as any).Razorpay(rzpOptions);
-          rzp.open();
+        if (!sdkLoaded || !(window as any).Razorpay) {
+          setIsProcessing(false);
+          setErrorMsg('Unable to load Razorpay Checkout SDK. Please disable ad-blockers or check your connection and retry.');
           return;
         }
+
+        const methodHint =
+          paymentMethod === 'upi' || paymentMethod === 'card' || paymentMethod === 'netbanking'
+            ? paymentMethod
+            : undefined;
+
+        const rzpOptions = {
+          key: rzpKey,
+          amount: orderRes.amount_minor,
+          currency: orderRes.currency,
+          name: orderRes.upi_merchant_name || 'PropOS Platform',
+          description: `${planPricing.name} (${billingCycle}) • ${orderRes.invoice_no}`,
+          order_id: orderRes.order_id,
+          prefill: {
+            name: cardDetails.name || currentUser?.name || '',
+            email: currentUser?.email || activeTenant?.contactEmail || '',
+            ...(methodHint ? { method: methodHint } : {}),
+          },
+          notes: {
+            tenant_id: activeTenant?.id || '',
+            plan_id: selectedPlan,
+            billing_cycle: billingCycle,
+            invoice_no: orderRes.invoice_no || '',
+          },
+          theme: { color: '#0284c7' },
+          handler: (resp: any) => {
+            finalizeVerifiedPayment({
+              razorpay_order_id: resp.razorpay_order_id,
+              razorpay_payment_id: resp.razorpay_payment_id,
+              razorpay_signature: resp.razorpay_signature,
+            });
+          },
+          modal: {
+            ondismiss: () => setIsProcessing(false),
+          },
+        };
+        const rzp = new (window as any).Razorpay(rzpOptions);
+        rzp.on('payment.failed', (failEvent: any) => {
+          setIsProcessing(false);
+          const desc = failEvent?.error?.description || failEvent?.error?.reason || 'Payment failed in Razorpay.';
+          setErrorMsg(`${desc} (Order: ${orderRes.order_id})`);
+        });
+        rzp.open();
+        return;
       }
 
       setIsProcessing(false);
@@ -671,19 +731,43 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
                       <span className="text-xs font-extrabold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
                         <Zap className="w-4 h-4" /> Razorpay Secure Gateway ({activeCountry.currency})
                       </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-300">
-                        {envRzpKey ? 'Live Razorpay SDK' : 'Sandbox Ready'}
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          isLiveGateway
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                            : isRazorpayConfigured
+                            ? 'bg-blue-500/15 text-blue-600 dark:text-blue-300'
+                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                        }`}
+                      >
+                        {isLiveGateway ? 'Live Razorpay' : isRazorpayConfigured ? 'Razorpay Test Key' : 'Sandbox Mode'}
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300">
                       {activeCountry.code === 'IN'
-                        ? 'Supports UPI (GPay/PhonePe/Paytm), Visa/Mastercard/RuPay Credit & Debit Cards, and NetBanking in a single encrypted Razorpay checkout.'
-                        : `Supports International Visa, Mastercard & Amex billing in ${activeCountry.currency} via Razorpay Global.`}
+                        ? 'Supports UPI (GPay/PhonePe/Paytm), Visa/Mastercard/RuPay Credit & Debit Cards, and NetBanking inside Razorpay encrypted checkout.'
+                        : `Supports International Visa, Mastercard & Amex billing in ${activeCountry.currency} via Razorpay Standard Checkout.`}
                     </p>
                   </div>
                 )}
 
-                {paymentMethod === 'upi' && activeCountry.code === 'IN' && (
+                {isRazorpayConfigured && ['upi', 'card', 'netbanking'].includes(paymentMethod) && (
+                  <div className="p-5 rounded-2xl bg-emerald-50/60 dark:bg-[#071512] border border-emerald-200 dark:border-emerald-500/30 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4" /> PCI-DSS Hosted Checkout via Razorpay ({paymentMethod.toUpperCase()})
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+                        {isLiveGateway ? 'Live Encrypted' : 'Razorpay SDK'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Click Pay below to enter your {paymentMethod === 'upi' ? 'UPI QR / VPA' : paymentMethod === 'card' ? 'card details' : 'bank credentials'} securely inside Razorpay&apos;s official encrypted checkout window. No card details are stored by PropOS.
+                    </p>
+                  </div>
+                )}
+
+                {!isRazorpayConfigured && paymentMethod === 'upi' && activeCountry.code === 'IN' && (
                   <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 space-y-4">
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                       <div className="space-y-1">
@@ -717,7 +801,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
                   </div>
                 )}
 
-                {paymentMethod === 'card' && (
+                {!isRazorpayConfigured && paymentMethod === 'card' && (
                   <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 space-y-3">
                     <div>
                       <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
@@ -781,7 +865,7 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({ isOp
                   </div>
                 )}
 
-                {paymentMethod === 'netbanking' && activeCountry.code === 'IN' && (
+                {!isRazorpayConfigured && paymentMethod === 'netbanking' && activeCountry.code === 'IN' && (
                   <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0a0f1d] border border-slate-200 dark:border-slate-800 space-y-3">
                     <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
                       Select Indian Bank

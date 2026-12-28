@@ -13,7 +13,6 @@ import { SaaSMarketingLanding } from './components/marketing/SaaSMarketingLandin
 import { ProjectEditorPage } from './components/builder/ProjectEditorPage';
 import { CreateProjectModal } from './components/builder/CreateProjectModal';
 import { PaymentCheckoutModal } from './components/payment/PaymentCheckoutModal';
-import { PaymentCheckoutPage } from './components/payment/PaymentCheckoutPage';
 import { WidgetSettings } from './components/builder/WidgetSettings';
 import { SuperAdminDashboard } from './components/superadmin/SuperAdminDashboard';
 import { BuilderDashboard } from './components/builder/BuilderDashboard';
@@ -374,20 +373,6 @@ const MainContent: React.FC = () => {
     return (
       <SuperAdminDashboard
         activeTab="overview"
-      />
-    );
-  }
-
-  // Dedicated Full Page Checkout View
-  if (isPaymentModalOpen) {
-    return (
-      <PaymentCheckoutPage
-        onBack={closePaymentModal}
-        onSuccessNavigate={() => {
-          closePaymentModal();
-          setShowSaaSLanding(false);
-          setActiveRole('builder_admin');
-        }}
       />
     );
   }

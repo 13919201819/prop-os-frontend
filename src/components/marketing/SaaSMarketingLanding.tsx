@@ -39,7 +39,7 @@ export const SaaSMarketingLanding: React.FC<{
   onOpenLegalModal: (type: LegalModalType) => void;
   cookieConsent: 'accepted' | 'declined' | null;
 }> = ({ onEnterApp, onOpenLegalModal, cookieConsent }) => {
-  const { darkMode, toggleDarkMode, openPaymentModal } = useApp();
+  const { darkMode, toggleDarkMode, openPaymentModal, isAuthenticated } = useApp();
   const {
     currentLanguage,
     setLanguage,
@@ -96,6 +96,15 @@ export const SaaSMarketingLanding: React.FC<{
 
   const [selectedRole, setSelectedRole] = useState<'builder_admin' | 'sales_exec' | 'super_admin'>('builder_admin');
   const [activeTab, setActiveTab] = useState<'leads' | 'brochure' | 'voice' | 'booking'>('leads');
+
+  const handlePlanSelect = (planId: 'starter' | 'growth' | 'enterprise') => {
+    if (!isAuthenticated) {
+      setAuthMode('signup');
+      setAuthModal(true);
+      return;
+    }
+    openPaymentModal(planId);
+  };
 
   const handleOpenBuyerWidget = () => {
     if (typeof window !== 'undefined') {
@@ -970,7 +979,7 @@ export const SaaSMarketingLanding: React.FC<{
                   </ul>
                 </div>
                 <button
-                  onClick={() => openPaymentModal('starter')}
+                  onClick={() => handlePlanSelect('starter')}
                   className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
                 >
                   Choose Starter Plan & Pay
@@ -1025,7 +1034,7 @@ export const SaaSMarketingLanding: React.FC<{
                   </ul>
                 </div>
                 <button
-                  onClick={() => openPaymentModal('growth')}
+                  onClick={() => handlePlanSelect('growth')}
                   className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm border border-blue-400/20 shadow-md shadow-blue-950/40 transition cursor-pointer"
                 >
                   Start Growth Plan & Pay
@@ -1064,7 +1073,7 @@ export const SaaSMarketingLanding: React.FC<{
                   </ul>
                 </div>
                 <button
-                  onClick={() => openPaymentModal('enterprise')}
+                  onClick={() => handlePlanSelect('enterprise')}
                   className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700/60 font-semibold text-xs sm:text-sm transition cursor-pointer"
                 >
                   Checkout Enterprise Tier

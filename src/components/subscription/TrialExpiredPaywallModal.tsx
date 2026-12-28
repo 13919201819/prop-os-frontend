@@ -74,7 +74,7 @@ export const TrialExpiredPaywallModal: React.FC<TrialExpiredPaywallModalProps> =
     try {
       const prof = localStorage.getItem('propsales_user_profile');
       if (prof) customerEmail = JSON.parse(prof)?.email || customerEmail;
-    } catch {}
+    } catch { }
     addTransaction({
       id: `tx-upgrade-${Date.now()}`,
       invoiceNo: `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -100,11 +100,10 @@ export const TrialExpiredPaywallModal: React.FC<TrialExpiredPaywallModalProps> =
       <div className="bg-white dark:bg-[#090d16] border border-amber-500/30 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-5 text-slate-900 dark:text-white relative animate-in zoom-in-95 duration-200 my-auto">
         {/* Icon Badge */}
         <div
-          className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto ${
-            isRevoked
-              ? 'bg-rose-500/15 border border-rose-500/40 text-rose-500'
-              : 'bg-amber-500/10 border border-amber-500/30 text-amber-500'
-          }`}
+          className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto ${isRevoked
+            ? 'bg-rose-500/15 border border-rose-500/40 text-rose-500'
+            : 'bg-amber-500/10 border border-amber-500/30 text-amber-500'
+            }`}
         >
           {isRevoked ? <Ban className="w-8 h-8 stroke-[2.25]" /> : <Lock className="w-8 h-8 stroke-[2.25]" />}
         </div>
@@ -112,11 +111,10 @@ export const TrialExpiredPaywallModal: React.FC<TrialExpiredPaywallModalProps> =
         {/* Header */}
         <div className="text-center space-y-2">
           <div
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
-              isRevoked
-                ? 'bg-rose-500/10 border border-rose-500/30 text-rose-500'
-                : 'bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400'
-            }`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${isRevoked
+              ? 'bg-rose-500/10 border border-rose-500/30 text-rose-500'
+              : 'bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400'
+              }`}
           >
             <ShieldAlert className="w-3.5 h-3.5" />
             <span>
@@ -240,42 +238,44 @@ export const TrialExpiredPaywallModal: React.FC<TrialExpiredPaywallModalProps> =
           )}
         </div>
 
-        {/* Dev Testing Controls */}
-        <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 text-center space-y-2">
-          <p className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-            Dev Testing Controls:
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleSimulateUpgrade}
-              className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 transition cursor-pointer"
-            >
-              Activate Paid Plan
-            </button>
-            <button
-              type="button"
-              onClick={() => setSimulatedTrialDays(15)}
-              className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
-            >
-              15d Trial Left
-            </button>
-            <button
-              type="button"
-              onClick={() => setSimulatedTrialDays(0)}
-              className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition cursor-pointer"
-            >
-              7d Export Grace
-            </button>
-            <button
-              type="button"
-              onClick={() => setSimulatedTrialDays(-10)}
-              className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition cursor-pointer"
-            >
-              Revoked (No Access)
-            </button>
+        {/* Dev Testing Controls (hidden in production builds) */}
+        {process.env.NODE_ENV === 'development' && (
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 text-center space-y-2">
+            <p className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+              Dev Testing Controls:
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleSimulateUpgrade}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 transition cursor-pointer"
+              >
+                Activate Paid Plan
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimulatedTrialDays(15)}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/30 hover:bg-blue-500/20 transition cursor-pointer"
+              >
+                15d Trial Left
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimulatedTrialDays(0)}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition cursor-pointer"
+              >
+                7d Export Grace
+              </button>
+              <button
+                type="button"
+                onClick={() => setSimulatedTrialDays(-10)}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 transition cursor-pointer"
+              >
+                Revoked (No Access)
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
