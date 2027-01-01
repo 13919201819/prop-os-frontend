@@ -6,6 +6,7 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { Reveal } from '../ui/Reveal';
 
 export const AIDemandAnalytics: React.FC = () => {
   const { leads: allLeads, flats: allFlats, activeProject } = useApp();
@@ -61,10 +62,10 @@ export const AIDemandAnalytics: React.FC = () => {
   ];
 
   return (
-    <div className="p-4 md:p-6 w-full space-y-6 animate-in fade-in transition-colors">
+    <div className="p-4 sm:p-6 w-full space-y-6 transition-colors">
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <Reveal variant="down" className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <BrainCircuit className="w-5 h-5 text-purple-500 dark:text-purple-400" />
@@ -86,13 +87,13 @@ export const AIDemandAnalytics: React.FC = () => {
             Most Demanded: {topBhk.config}
           </span>
         </div>
-      </div>
+      </Reveal>
 
       {/* Grid Row 1: BHK Demand & Common Objections */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {/* BHK Demand Distribution */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <Reveal variant="up" delay={0} className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">Demand by Configuration (BHK)</h2>
             <PieChart className="w-4 h-4 text-brand-500 dark:text-brand-400" />
@@ -119,34 +120,34 @@ export const AIDemandAnalytics: React.FC = () => {
           <p className="text-xs text-slate-500 dark:text-slate-400 pt-2">
             💡 <strong className="text-slate-800 dark:text-slate-200">Insight:</strong> {topBhk.config} accounts for {topBhk.percentage}% of all buyer enquiries. Consider launching Phase 2 tower inventory early.
           </p>
-        </div>
+        </Reveal>
 
         {/* Top Common Objections */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <Reveal variant="up" delay={80} className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">Top Buyer Objections & Concerns</h2>
             <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
           </div>
 
-          <div className="space-y-3 pt-1">
+          <div className="space-y-4 pt-2">
             {topObjectionsList.map((obj, idx) => (
-              <div key={idx} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div className="space-y-0.5">
+              <div key={idx} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+                <div className="space-y-1">
                   <p className="text-xs font-extrabold text-slate-900 dark:text-white">{obj.objection}</p>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400">Recorded across {obj.percentage}% of buyer chats</p>
                 </div>
-                <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-200 dark:border-amber-500/20">
+                <span className="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold text-xs border border-amber-200 dark:border-amber-500/20">
                   {obj.percentage}%
                 </span>
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
 
       </div>
 
       {/* Grid Row 2: Peak Enquiry Hours */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      <Reveal variant="up" delay={160} className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white">Peak Buyer Enquiry Hours</h2>
@@ -155,7 +156,7 @@ export const AIDemandAnalytics: React.FC = () => {
           <Clock className="w-4 h-4 text-brand-500 dark:text-brand-400" />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-4 pt-2">
           {peakEnquiryHoursList.map((ph, i) => (
             <div key={i} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-center space-y-1">
               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">{ph.hour}</span>
@@ -164,7 +165,7 @@ export const AIDemandAnalytics: React.FC = () => {
             </div>
           ))}
         </div>
-      </div>
+      </Reveal>
 
     </div>
   );

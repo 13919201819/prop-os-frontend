@@ -22,6 +22,7 @@ import { useApp } from '../../context/AppContext';
 import { resolveCdnAssetUrl } from '../../lib/api';
 import { Project } from '../../types';
 import { ActionFeedbackModal, ActionFeedbackData } from '../ui/ActionFeedbackModal';
+import { Reveal } from '../ui/Reveal';
 
 interface ProjectManagerProps {
   onNavigateToEditor?: (proj: Project | null) => void;
@@ -190,8 +191,8 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
   // ---------------------------------------------------------------------------
   if (viewMode === 'cards') {
     return (
-      <div className="p-3 sm:p-4 md:p-6 w-full space-y-6 animate-in fade-in max-w-full overflow-hidden transition-colors">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm">
+      <div className="p-4 sm:p-6 w-full space-y-6 max-w-full overflow-hidden transition-colors">
+        <Reveal variant="down" className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Building className="w-4 h-4 text-sky-600 dark:text-[#00E5FF] shrink-0" />
@@ -219,16 +220,18 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
               </button>
             )}
           </div>
-        </div>
+        </Reveal>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {projects.map(proj => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {projects.map((proj, idx) => {
             const isCurrent = activeProject?.id === proj.id;
             const docsCount = proj.documents?.length || 0;
             return (
-              <div
+              <Reveal
                 key={proj.id}
-                className={`relative rounded-[16px] bg-white dark:bg-[#0A0A0A] border p-5 flex flex-col justify-between space-y-5 shadow-sm transition hover:border-sky-400 dark:hover:border-[#00E5FF]/60 ${
+                variant="scale"
+                delay={(idx % 6) * 80}
+                className={`relative rounded-[16px] bg-white dark:bg-[#0A0A0A] border p-4 sm:p-6 flex flex-col justify-between space-y-4 shadow-sm transition hover:border-sky-400 dark:hover:border-[#00E5FF]/60 ${
                   isCurrent
                     ? 'border-sky-500 dark:border-[#00E5FF] ring-1 ring-sky-500/20 dark:ring-[#00E5FF]/20'
                     : 'border-slate-200 dark:border-[#1F1F22]'
@@ -339,7 +342,7 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
-              </div>
+              </Reveal>
             );
           })}
         </div>
@@ -361,9 +364,9 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
       : 'Not specified');
 
   return (
-    <div className="p-3 sm:p-4 md:p-6 w-full space-y-6 animate-in fade-in max-w-full overflow-hidden transition-colors">
+    <div className="p-4 sm:p-6 w-full space-y-6 max-w-full overflow-hidden transition-colors">
       {/* Project Header Banner */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm">
+      <Reveal variant="down" className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -421,14 +424,14 @@ export const ProjectManager: React.FC<ProjectManagerProps> = ({
             </>
           )}
         </div>
-      </div>
+      </Reveal>
 
       {/* Preview of All Entered Details */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left (7 cols): Identity, Location, Specifications & Characteristics */}
         <div className="lg:col-span-7 space-y-6">
           {/* Card 1: Core Project Identity & Location */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-sky-600 dark:text-[#00E5FF]" />
               <h2 className="text-base font-bold text-slate-900 dark:text-white">Project Overview &amp; Regulatory</h2>

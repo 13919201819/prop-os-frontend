@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Lead, LeadQuote, LeadStatus } from '../../types';
+import { Reveal } from '../ui/Reveal';
 import { ActionFeedbackData, ActionFeedbackModal, dispatchCrudToast } from '../ui/ActionFeedbackModal';
 
 const STAGE_ORDER: LeadStatus[] = [
@@ -521,7 +522,7 @@ export const LeadConversionPipeline: React.FC = () => {
   return (
     <div className="p-4 sm:p-6 w-full space-y-6 bg-slate-50 dark:bg-black text-slate-900 dark:text-white min-h-screen transition-colors">
       {/* Top Header */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <Reveal variant="down" className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-sky-600 dark:text-[#00E5FF]" />
@@ -563,10 +564,10 @@ export const LeadConversionPipeline: React.FC = () => {
             </button>
           </div>
         </div>
-      </div>
+      </Reveal>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <Reveal variant="up" delay={80} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-1">
           <span className="text-[10px] font-bold uppercase text-slate-400">Project Leads</span>
           <p className="text-2xl font-extrabold watt-mono text-slate-900 dark:text-white">{metrics.total}</p>
@@ -612,10 +613,10 @@ export const LeadConversionPipeline: React.FC = () => {
             Quote → Buyer: <strong className="text-emerald-500">{metrics.quoteToBuyerPct}%</strong>
           </span>
         </div>
-      </div>
+      </Reveal>
 
       {/* Filter Bar */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] flex flex-wrap items-center gap-3 text-xs">
+      <Reveal variant="up" delay={160} className="p-4 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] flex flex-wrap items-center gap-4 text-xs">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -662,11 +663,11 @@ export const LeadConversionPipeline: React.FC = () => {
           />
           <span>Show Lost</span>
         </label>
-      </div>
+      </Reveal>
 
       {/* BOARD VIEW */}
       {viewMode === 'board' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {[...STAGE_ORDER, ...(showLost ? (['Lost'] as LeadStatus[]) : [])].map((stage) => {
             const stageLeads = filteredLeads.filter((l) => (l.status || 'New') === stage);
             const meta = STAGE_META[stage];

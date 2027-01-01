@@ -16,6 +16,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { apiService } from '../../lib/api';
 import { BuilderAdminDashboardData } from '../../types';
+import { Reveal } from '../ui/Reveal';
 
 function formatLakhsCr(lakhs: number): string {
   if (!Number.isFinite(lakhs) || lakhs <= 0) return '₹0.00 L';
@@ -141,7 +142,7 @@ export const BuilderAdminDashboard: React.FC<{ onNavigateTab?: (tab: string) => 
   return (
     <div className="p-4 sm:p-6 w-full space-y-6 bg-slate-50 dark:bg-black text-slate-900 dark:text-white min-h-screen transition-colors">
       {/* Header + Filters */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <Reveal variant="down" className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-[#FF453A]/10 border border-rose-200 dark:border-[#FF453A]/30 text-rose-700 dark:text-[#FF453A] text-[10px] font-extrabold uppercase tracking-wider">
@@ -213,10 +214,10 @@ export const BuilderAdminDashboard: React.FC<{ onNavigateTab?: (tab: string) => 
             </button>
           )}
         </div>
-      </div>
+      </Reveal>
 
       {/* ROW 1: 6 CORE EXECUTIVE KPI CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <Reveal variant="up" delay={80} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-1.5">
           <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
             <span>Est. Revenue Gen</span>
@@ -292,12 +293,12 @@ export const BuilderAdminDashboard: React.FC<{ onNavigateTab?: (tab: string) => 
             Quote→Buyer: <strong>{kpis?.quoteToBuyerRate || 0}%</strong> • {kpis?.avgDaysToConvert || 0}d avg
           </p>
         </div>
-      </div>
+      </Reveal>
 
       {/* ROW 2: PRIMARY BAR TIMELINE GRAPHS */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Bar Timeline 1: Leads, Bookings, Quotes & Buyers Over Time */}
-        <div className="lg:col-span-7 p-5 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
+        <Reveal variant="up" delay={80} className="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#1F1F22] pb-3">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -400,10 +401,10 @@ export const BuilderAdminDashboard: React.FC<{ onNavigateTab?: (tab: string) => 
               ))}
             </div>
           </div>
-        </div>
+        </Reveal>
 
         {/* Bar Timeline 2: Estimated vs Realized Revenue Generation */}
-        <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
+        <Reveal variant="up" delay={160} className="lg:col-span-5 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-[#1F1F22] pb-3">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -464,13 +465,13 @@ export const BuilderAdminDashboard: React.FC<{ onNavigateTab?: (tab: string) => 
               ))}
             </div>
           </div>
-        </div>
+        </Reveal>
       </div>
 
       {/* ROW 3: CONVERSION FUNNEL BAR GRAPH & SITE BOOKINGS + INVENTORY MIX */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Stage Funnel Bar Chart */}
-        <div className="lg:col-span-7 p-5 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
+        <Reveal variant="up" delay={80} className="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1F1F22] pb-3">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -512,10 +513,10 @@ export const BuilderAdminDashboard: React.FC<{ onNavigateTab?: (tab: string) => 
               );
             })}
           </div>
-        </div>
+        </Reveal>
 
         {/* Site Visit Bookings & Inventory Bar Summary */}
-        <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
+        <Reveal variant="up" delay={160} className="lg:col-span-5 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
           <div className="border-b border-slate-200 dark:border-[#1F1F22] pb-3">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Site Bookings Status & Inventory Telemetry
@@ -573,13 +574,13 @@ export const BuilderAdminDashboard: React.FC<{ onNavigateTab?: (tab: string) => 
               </span>
             </div>
           </div>
-        </div>
+        </Reveal>
       </div>
 
       {/* ROW 4: PROJECT BAR COMPARISON + SOURCE ROI + TEAM PERFORMANCE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Project-wise Revenue Bar Chart */}
-        <div className="lg:col-span-6 p-5 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
+        <div className="lg:col-span-6 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1F1F22] pb-3">
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Building2 className="w-4 h-4 text-sky-500 dark:text-[#00E5FF]" /> Project-Wise Revenue & Conversion (Bar)

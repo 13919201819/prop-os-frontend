@@ -30,6 +30,7 @@ import { LegalModalType } from '../legal/LegalModals';
 import { AuthModal } from '../auth/AuthModal';
 import { MoltenMetal } from '../ui/MoltenMetal';
 import { BorderGlow } from '../ui/BorderGlow';
+import { Reveal } from '../ui/Reveal';
 import { publicAsset } from '../../lib/env';
 import { UserRole } from '../../types';
 import { CountryCode } from '../../types/payment';
@@ -398,43 +399,49 @@ export const SaaSMarketingLanding: React.FC<{
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-full max-w-[800px] h-[260px] sm:h-[400px] bg-gradient-to-tr from-blue-600/20 via-indigo-600/10 to-transparent blur-3xl pointer-events-none rounded-full"></div>
 
         <div className="max-w-4xl mx-auto relative z-10 w-full my-auto">
-          <div className="flex flex-col items-center justify-center text-center space-y-5 sm:space-y-8 my-auto">
+          <div className="flex flex-col items-center justify-center text-center space-y-6 sm:space-y-8 my-auto">
 
             {/* Top Pill Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-[11px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm max-w-full">
-              <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 shrink-0" />
-              <span className="truncate sm:whitespace-normal">{t('tagline_sub', '24×7 Digital Sales Executive Operating System')}</span>
-            </div>
+            <Reveal variant="down" delay={0}>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-[11px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm max-w-full">
+                <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 shrink-0" />
+                <span className="truncate sm:whitespace-normal">{t('tagline_sub', '24×7 Digital Sales Executive Operating System')}</span>
+              </div>
+            </Reveal>
 
             {/* Headline */}
-            <h1 className="text-[1.85rem] sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.18] sm:leading-[1.15] max-w-4xl mx-auto px-1">
-              <span>{t('landing_tagline', 'An AI Sales Operating System for Real Estate Developers')}</span>
-            </h1>
+            <Reveal variant="up" delay={80}>
+              <h1 className="text-[1.85rem] sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.18] sm:leading-[1.15] max-w-4xl mx-auto px-2">
+                <span>{t('landing_tagline', 'An AI Sales Operating System for Real Estate Developers')}</span>
+              </h1>
+            </Reveal>
 
             {/* Subtitle */}
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed px-1">
-              {t(
-                'landing_sub',
-                'Answer buyer queries instantly from project PDF brochures, score hot buyer leads automatically, engage with 24×7 AI voice calls, and schedule site visits around the clock.'
-              )}
-            </p>
+            <Reveal variant="up" delay={160}>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed px-2">
+                {t(
+                  'landing_sub',
+                  'Answer buyer queries instantly from project PDF brochures, score hot buyer leads automatically, engage with 24×7 AI voice calls, and schedule site visits around the clock.'
+                )}
+              </p>
+            </Reveal>
 
             {/* Hero Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3.5 pt-2 sm:pt-3 w-full sm:w-auto max-w-sm sm:max-w-none mx-auto">
+            <Reveal variant="up" delay={240} className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2 sm:pt-4 w-full sm:w-auto max-w-sm sm:max-w-none mx-auto">
               <button
                 onClick={() => { setAuthMode('signup'); setAuthModal(true); }}
-                className="w-full sm:w-auto min-h-[46px] px-6 sm:px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm tracking-wide shadow-md shadow-blue-900/20 border border-blue-400/20 transition cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto min-h-[48px] px-6 sm:px-8 py-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm tracking-wide shadow-md shadow-blue-900/20 border border-blue-400/20 transition cursor-pointer flex items-center justify-center gap-2"
               >
                 {t('btn_trial', 'Start 14-Day Builder Trial')} <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
 
               <button
                 onClick={handleOpenBuyerWidget}
-                className="w-full sm:w-auto min-h-[46px] px-6 sm:px-7 py-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 hover:border-slate-600 font-semibold text-xs sm:text-sm transition cursor-pointer shadow-xs flex items-center justify-center gap-2"
+                className="w-full sm:w-auto min-h-[48px] px-6 sm:px-8 py-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700/80 hover:border-slate-600 font-semibold text-xs sm:text-sm transition cursor-pointer shadow-xs flex items-center justify-center gap-2"
               >
                 <Bot className="w-4 h-4 text-amber-500 shrink-0" /> {t('btn_experience_buyer', 'Experience Buyer AI Widget')}
               </button>
-            </div>
+            </Reveal>
 
           </div>
         </div>
@@ -443,11 +450,11 @@ export const SaaSMarketingLanding: React.FC<{
       </section>
 
       {/* Interactive Platform Showcase */}
-      <section id="roi" className="py-14 sm:py-20 lg:py-28 px-4 sm:px-6 bg-slate-100 dark:bg-[#070c18] relative z-20 overflow-hidden">
+      <section id="roi" className="py-16 sm:py-24 px-4 sm:px-6 bg-slate-100 dark:bg-[#070c18] relative z-20 overflow-hidden">
         <div className="max-w-6xl mx-auto space-y-8 sm:space-y-12">
 
-          <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-[11px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+          <Reveal variant="up" className="text-center space-y-4 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-[11px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400 shrink-0" />
               <span>Interactive Platform Showcase</span>
             </div>
@@ -457,17 +464,17 @@ export const SaaSMarketingLanding: React.FC<{
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed">
               Step through the 4-stage AI sales timeline to see how PropOS ingests brochures, engages buyers 24×7, scores lead priority, and schedules site visits.
             </p>
-          </div>
+          </Reveal>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
 
             {/* Left 4-Step Timeline Selector */}
-            <div className="lg:col-span-5 flex flex-col justify-between space-y-3 sm:space-y-3.5 min-w-0">
-              {timelineSteps.map((step) => {
+            <div className="lg:col-span-5 flex flex-col justify-between space-y-4 min-w-0">
+              {timelineSteps.map((step, idx) => {
                 const isActive = activeTab === step.id;
                 return (
+                  <Reveal key={step.id} variant="right" delay={idx * 80}>
                   <BorderGlow
-                    key={step.id}
                     borderRadius={16}
                     colors={isActive ? ['#3b82f6', '#60a5fa', '#38bdf8'] : ['#818cf8', '#c084fc', '#38bdf8']}
                     backgroundColor={darkMode ? (isActive ? '#0d1424' : '#080d1a') : (isActive ? '#eff6ff' : '#ffffff')}
@@ -475,7 +482,7 @@ export const SaaSMarketingLanding: React.FC<{
                   >
                     <div
                       onClick={() => setActiveTab(step.id)}
-                      className={`group cursor-pointer p-4 sm:p-5 transition-all duration-300 relative text-left h-full ${
+                      className={`group cursor-pointer p-4 sm:p-6 transition-all duration-300 relative text-left h-full ${
                         isActive ? 'opacity-100' : 'opacity-80 hover:opacity-100'
                       }`}
                     >
@@ -516,12 +523,13 @@ export const SaaSMarketingLanding: React.FC<{
                       </div>
                     </div>
                   </BorderGlow>
+                  </Reveal>
                 );
               })}
             </div>
 
             {/* Right Interactive Live Simulation Panel */}
-            <div className="lg:col-span-7 flex flex-col min-w-0">
+            <Reveal variant="left" delay={160} className="lg:col-span-7 flex flex-col min-w-0">
               <BorderGlow
                 borderRadius={24}
                 colors={['#38bdf8', '#818cf8', '#c084fc']}
@@ -753,18 +761,18 @@ export const SaaSMarketingLanding: React.FC<{
 
                 </div>
               </BorderGlow>
-            </div>
+            </Reveal>
 
           </div>
         </div>
       </section>
 
       {/* Capabilities & Features Section */}
-      <section id="features" className="py-12 sm:py-16 px-4 sm:px-6 bg-white/50 dark:bg-[#070c18] border-y border-slate-200 dark:border-slate-800/80 overflow-x-hidden">
+      <section id="features" className="py-12 sm:py-16 lg:py-24 px-4 sm:px-6 bg-white/50 dark:bg-[#070c18] border-y border-slate-200 dark:border-slate-800/80 overflow-x-hidden">
         <div className="max-w-6xl mx-auto space-y-10 sm:space-y-12">
 
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+          <Reveal variant="up" className="text-center space-y-4 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
               <span>Developer-First Sales Operations</span>
             </div>
@@ -774,11 +782,12 @@ export const SaaSMarketingLanding: React.FC<{
             <p className="text-sm text-slate-600 dark:text-slate-400">
               Built specifically to eliminate sales bottlenecks, stop inquiry loss, and streamline site visits across multi-tower residential projects.
             </p>
-          </div>
+          </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 text-left">
+            <Reveal variant="scale" delay={0}>
             <BorderGlow borderRadius={24} colors={['#3b82f6', '#60a5fa', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-              <div className="p-5 sm:p-6 space-y-3 relative group transition h-full">
+              <div className="p-4 sm:p-6 space-y-4 relative group transition h-full">
                 <div className="w-10 h-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
                   <Clock className="w-5 h-5" />
                 </div>
@@ -788,9 +797,11 @@ export const SaaSMarketingLanding: React.FC<{
                 </p>
               </div>
             </BorderGlow>
+            </Reveal>
 
+            <Reveal variant="scale" delay={80}>
             <BorderGlow borderRadius={24} colors={['#818cf8', '#c084fc', '#a78bfa']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-              <div className="p-5 sm:p-6 space-y-3 relative group transition h-full">
+              <div className="p-4 sm:p-6 space-y-4 relative group transition h-full">
                 <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
                   <FileSearch className="w-5 h-5" />
                 </div>
@@ -800,9 +811,11 @@ export const SaaSMarketingLanding: React.FC<{
                 </p>
               </div>
             </BorderGlow>
+            </Reveal>
 
+            <Reveal variant="scale" delay={160}>
             <BorderGlow borderRadius={24} colors={['#34d399', '#10b981', '#06b6d4']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-              <div className="p-5 sm:p-6 space-y-3 relative group transition h-full">
+              <div className="p-4 sm:p-6 space-y-4 relative group transition h-full">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
                   <Zap className="w-5 h-5" />
                 </div>
@@ -812,9 +825,11 @@ export const SaaSMarketingLanding: React.FC<{
                 </p>
               </div>
             </BorderGlow>
+            </Reveal>
 
+            <Reveal variant="scale" delay={240}>
             <BorderGlow borderRadius={24} colors={['#fbbf24', '#f59e0b', '#fb923c']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-              <div className="p-5 sm:p-6 space-y-3 relative group transition h-full">
+              <div className="p-4 sm:p-6 space-y-4 relative group transition h-full">
                 <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
@@ -824,14 +839,16 @@ export const SaaSMarketingLanding: React.FC<{
                 </p>
               </div>
             </BorderGlow>
+            </Reveal>
 
+            <Reveal variant="scale" delay={320} className="md:col-span-2">
             <BorderGlow
               borderRadius={24}
               colors={['#f472b6', '#e11d48', '#fb7185']}
               backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}
-              className="md:col-span-2"
+              className="h-full"
             >
-              <div className="p-5 sm:p-6 space-y-3 relative group transition h-full">
+              <div className="p-4 sm:p-6 space-y-4 relative group transition h-full">
                 <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold">
                   <Building2 className="w-5 h-5" />
                 </div>
@@ -841,11 +858,12 @@ export const SaaSMarketingLanding: React.FC<{
                 </p>
               </div>
             </BorderGlow>
+            </Reveal>
           </div>
 
           {/* Comparison Table & Mobile Cards */}
-          <div id="capabilities" className="pt-6 sm:pt-8 space-y-6 scroll-mt-24">
-            <div className="text-center space-y-2 max-w-2xl mx-auto">
+          <Reveal variant="up" delay={80} className="pt-8 space-y-6 scroll-mt-24">
+            <div id="capabilities" className="text-center space-y-2 max-w-2xl mx-auto scroll-mt-24">
               <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                 PropOS vs. Traditional Real Estate Sales Operations
               </h3>
@@ -923,7 +941,7 @@ export const SaaSMarketingLanding: React.FC<{
                       <td className="p-4 font-bold text-slate-900 dark:text-white">Off-Hours Inquiries</td>
                       <td className="p-4 text-slate-500 dark:text-slate-400">Calls/messages after 8 PM wait until next day (many leads go cold)</td>
                       <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400">
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-start gap-2">
                           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>24×7 Virtual Executive responds instantly via phone & chat</span>
                         </div>
@@ -933,7 +951,7 @@ export const SaaSMarketingLanding: React.FC<{
                       <td className="p-4 font-bold text-slate-900 dark:text-white">Brochure & Floorplan Queries</td>
                       <td className="p-4 text-slate-500 dark:text-slate-400">Sales reps manually search through files for unit dimensions & pricing</td>
                       <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400">
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-start gap-2">
                           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>Instant answers retrieved directly from official project PDFs</span>
                         </div>
@@ -943,7 +961,7 @@ export const SaaSMarketingLanding: React.FC<{
                       <td className="p-4 font-bold text-slate-900 dark:text-white">Buyer Qualification</td>
                       <td className="p-4 text-slate-500 dark:text-slate-400">Sales team spends time calling unvetted buyers with unknown budgets</td>
                       <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400">
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-start gap-2">
                           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>Automatic Hot/Warm priority scoring based on buyer budget & readiness</span>
                         </div>
@@ -953,7 +971,7 @@ export const SaaSMarketingLanding: React.FC<{
                       <td className="p-4 font-bold text-slate-900 dark:text-white">Site Visit Scheduling</td>
                       <td className="p-4 text-slate-500 dark:text-slate-400">Multiple phone calls back & forth to coordinate sales escort times</td>
                       <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400">
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-start gap-2">
                           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>Buyer books directly into assigned sales executive&apos;s calendar</span>
                         </div>
@@ -963,7 +981,7 @@ export const SaaSMarketingLanding: React.FC<{
                       <td className="p-4 font-bold text-slate-900 dark:text-white">Multi-Project Management</td>
                       <td className="p-4 text-slate-500 dark:text-slate-400">Disjointed spreadsheets and lost buyer conversation histories</td>
                       <td className="p-4 font-semibold text-emerald-600 dark:text-emerald-400">
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-start gap-2">
                           <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                           <span>Single developer dashboard with complete visibility across all towers</span>
                         </div>
@@ -973,16 +991,16 @@ export const SaaSMarketingLanding: React.FC<{
                 </table>
               </div>
             </div>
-          </div>
+          </Reveal>
 
         </div>
       </section>
 
       {/* Builder Pricing Section */}
-      <section id="pricing" className="py-14 sm:py-20 lg:py-24 px-4 sm:px-6 bg-slate-100/50 dark:bg-[#070b14] border-t border-slate-200 dark:border-slate-800/80 overflow-x-hidden">
+      <section id="pricing" className="py-16 sm:py-24 px-4 sm:px-6 bg-slate-100/50 dark:bg-[#070b14] border-t border-slate-200 dark:border-slate-800/80 overflow-x-hidden">
         <div className="max-w-6xl mx-auto space-y-10 sm:space-y-12 text-center">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+          <Reveal variant="up" className="space-y-4">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
               <span>{t('subheading_pricing', 'Predictable Developer SaaS Tiers')}</span>
             </div>
@@ -991,8 +1009,8 @@ export const SaaSMarketingLanding: React.FC<{
             </h2>
 
             {/* Location & Billing Cycle Bar (100% synced with Checkout & Workspace) */}
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
                 <Globe className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                 <select
                   aria-label="Select billing country"
@@ -1019,7 +1037,7 @@ export const SaaSMarketingLanding: React.FC<{
                     setBillingCycle('monthly');
                     persistBillingCycle('monthly');
                   }}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  className={`px-4 py-2 rounded-lg transition cursor-pointer ${
                     billingCycle === 'monthly'
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1033,14 +1051,14 @@ export const SaaSMarketingLanding: React.FC<{
                     setBillingCycle('annually');
                     persistBillingCycle('annually');
                   }}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-4 py-2 rounded-lg transition cursor-pointer flex items-center gap-2 ${
                     billingCycle === 'annually'
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <span>Annual</span>
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                  <span className={`px-2 py-0.5 rounded text-[9px] font-extrabold ${
                     billingCycle === 'annually'
                       ? 'bg-emerald-400/20 text-emerald-100'
                       : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
@@ -1050,7 +1068,7 @@ export const SaaSMarketingLanding: React.FC<{
                 </button>
               </div>
             </div>
-          </div>
+          </Reveal>
 
           {(() => {
             const starterQuote = computeOrderTotals(billingCountry, 'starter', billingCycle);
@@ -1058,11 +1076,12 @@ export const SaaSMarketingLanding: React.FC<{
             const enterpriseQuote = computeOrderTotals(billingCountry, 'enterprise', billingCycle);
 
             return (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 lg:gap-8 text-left items-stretch">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 text-left items-stretch">
 
                 {/* Starter Plan */}
-                <BorderGlow borderRadius={24} colors={['#94a3b8', '#64748b', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-                  <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
+                <Reveal variant="up" delay={0}>
+                <BorderGlow borderRadius={24} colors={['#94a3b8', '#64748b', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'} className="h-full">
+                  <div className="p-6 lg:p-8 space-y-6 flex flex-col justify-between h-full">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -1084,10 +1103,10 @@ export const SaaSMarketingLanding: React.FC<{
                       <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                         {PLAN_CATALOG.starter.shortDesc}
                       </p>
-                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-4" />
                       <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
                         {PLAN_CATALOG.starter.features.map((feat) => (
-                          <li key={feat} className="flex items-center gap-2.5">
+                          <li key={feat} className="flex items-center gap-2">
                             <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>{feat}</span>
                           </li>
                         ))}
@@ -1101,16 +1120,19 @@ export const SaaSMarketingLanding: React.FC<{
                     </button>
                   </div>
                 </BorderGlow>
+                </Reveal>
 
                 {/* Growth Plan (Highlighted) */}
+                <Reveal variant="up" delay={80}>
                 <BorderGlow
                   borderRadius={24}
                   colors={['#3b82f6', '#8b5cf6', '#60a5fa']}
                   backgroundColor={darkMode ? '#0b1328' : '#ffffff'}
                   glowRadius={50}
                   glowIntensity={1.2}
+                  className="h-full"
                 >
-                  <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
+                  <div className="p-6 lg:p-8 space-y-6 flex flex-col justify-between h-full">
                     <div className="space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
@@ -1135,10 +1157,10 @@ export const SaaSMarketingLanding: React.FC<{
                       <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                         {PLAN_CATALOG.growth.shortDesc}
                       </p>
-                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-4" />
                       <ul className="space-y-3 text-xs text-slate-800 dark:text-white">
                         {PLAN_CATALOG.growth.features.map((feat, idx) => (
-                          <li key={feat} className="flex items-center gap-2.5">
+                          <li key={feat} className="flex items-center gap-2">
                             <CheckCircle className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
                             <span className={idx < 3 ? 'font-semibold' : ''}>{feat}</span>
                           </li>
@@ -1153,10 +1175,12 @@ export const SaaSMarketingLanding: React.FC<{
                     </button>
                   </div>
                 </BorderGlow>
+                </Reveal>
 
                 {/* Enterprise Tier */}
-                <BorderGlow borderRadius={24} colors={['#c084fc', '#f472b6', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}>
-                  <div className="p-5 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 flex flex-col justify-between h-full">
+                <Reveal variant="up" delay={160}>
+                <BorderGlow borderRadius={24} colors={['#c084fc', '#f472b6', '#38bdf8']} backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'} className="h-full">
+                  <div className="p-6 lg:p-8 space-y-6 flex flex-col justify-between h-full">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -1178,10 +1202,10 @@ export const SaaSMarketingLanding: React.FC<{
                       <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                         {PLAN_CATALOG.enterprise.shortDesc}
                       </p>
-                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-3" />
+                      <div className="h-px bg-slate-200 dark:bg-slate-800 my-4" />
                       <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
                         {PLAN_CATALOG.enterprise.features.map((feat) => (
-                          <li key={feat} className="flex items-center gap-2.5">
+                          <li key={feat} className="flex items-center gap-2">
                             <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" /> <span>{feat}</span>
                           </li>
                         ))}
@@ -1195,6 +1219,7 @@ export const SaaSMarketingLanding: React.FC<{
                     </button>
                   </div>
                 </BorderGlow>
+                </Reveal>
 
               </div>
             );
@@ -1203,11 +1228,11 @@ export const SaaSMarketingLanding: React.FC<{
       </section>
 
       {/* Contact Us Section */}
-      <section id="contact" className="py-14 sm:py-20 px-4 sm:px-6 bg-slate-100/50 dark:bg-[#070b16] border-t border-slate-200 dark:border-slate-800/80 transition-colors overflow-x-hidden">
+      <section id="contact" className="py-16 sm:py-24 px-4 sm:px-6 bg-slate-100/50 dark:bg-[#070b16] border-t border-slate-200 dark:border-slate-800/80 transition-colors overflow-x-hidden">
         <div className="max-w-7xl mx-auto space-y-8 sm:space-y-12">
 
-          <div className="text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
+          <Reveal variant="up" className="text-center space-y-4 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs font-bold text-blue-600 dark:text-blue-400 shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
               <span>{t('nav_contact', 'Get In Touch')}</span>
             </div>
@@ -1220,19 +1245,19 @@ export const SaaSMarketingLanding: React.FC<{
                 'Have questions about multi-tenant deployments, custom CRM integrations, or AI voice executive training? Our team is available 24×7.'
               )}
             </p>
-          </div>
+          </Reveal>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
 
             {/* Left Column: Direct Info */}
-            <div className="lg:col-span-5 flex flex-col min-w-0">
+            <Reveal variant="right" delay={80} className="lg:col-span-5 flex flex-col min-w-0">
               <BorderGlow
                 borderRadius={24}
                 colors={['#38bdf8', '#818cf8', '#c084fc']}
                 backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}
                 className="h-full"
               >
-                <div className="p-5 sm:p-8 flex flex-col justify-between h-full space-y-6">
+                <div className="p-6 sm:p-8 flex flex-col justify-between h-full space-y-6">
                   <div className="space-y-6">
                     <div className="space-y-2">
                       <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1294,17 +1319,17 @@ export const SaaSMarketingLanding: React.FC<{
                   </div>
                 </div>
               </BorderGlow>
-            </div>
+            </Reveal>
 
             {/* Right Column: Contact Form */}
-            <div className="lg:col-span-7 flex flex-col min-w-0">
+            <Reveal variant="left" delay={160} className="lg:col-span-7 flex flex-col min-w-0">
               <BorderGlow
                 borderRadius={24}
                 colors={['#3b82f6', '#8b5cf6', '#38bdf8']}
                 backgroundColor={darkMode ? '#0a0f1d' : '#ffffff'}
                 className="h-full"
               >
-                <div className="p-5 sm:p-8 flex flex-col justify-between h-full space-y-6">
+                <div className="p-6 sm:p-8 flex flex-col justify-between h-full space-y-6">
                   <div className="space-y-1">
                     <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                       <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" /> Send Us a Message
@@ -1434,7 +1459,7 @@ export const SaaSMarketingLanding: React.FC<{
                   )}
                 </div>
               </BorderGlow>
-            </div>
+            </Reveal>
 
           </div>
         </div>

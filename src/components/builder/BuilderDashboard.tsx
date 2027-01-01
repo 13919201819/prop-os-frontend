@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { Reveal } from '../ui/Reveal';
 
 export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void }> = ({ onNavigateTab }) => {
   const {
@@ -277,7 +278,7 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
   return (
     <div className="p-4 sm:p-6 w-full space-y-6 bg-slate-50 dark:bg-black text-slate-900 dark:text-white min-h-screen transition-colors">
       {/* Top Executive Control Header */}
-      <div className="p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <Reveal variant="down" className="p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-[#32D74B]/10 border border-emerald-200 dark:border-[#32D74B]/30 text-emerald-700 dark:text-[#32D74B] text-[11px] font-semibold">
@@ -371,12 +372,12 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
             <span>Upgrade Plan</span>
           </button>
         </div>
-      </div>
+      </Reveal>
 
       {/* TOP ROW: 3-Column KPI Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* KPI 1 */}
-        <div className="p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-3">
+        <Reveal variant="up" delay={0} className="p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
               Active Buyer Demand
@@ -396,10 +397,10 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
             <span>Qualified (Hot + Warm)</span>
             <span className="watt-mono font-semibold text-slate-900 dark:text-white">{qualifiedLeadsCount} leads</span>
           </div>
-        </div>
+        </Reveal>
 
         {/* KPI 2 */}
-        <div className="p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-3">
+        <Reveal variant="up" delay={80} className="p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
               Booked Visits & Conversion
@@ -419,10 +420,10 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
             <span>Visit Pipeline Value</span>
             <span className="watt-mono font-semibold text-emerald-600 dark:text-[#32D74B]">{siteVisitsBookedValueStr}</span>
           </div>
-        </div>
+        </Reveal>
 
         {/* KPI 3 */}
-        <div className="p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-3">
+        <Reveal variant="up" delay={160} className="p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
               Realized Sales Output
@@ -443,13 +444,13 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
               {totalSoldPercentage}% · ₹{avgTicketLakhs}L
             </span>
           </div>
-        </div>
+        </Reveal>
       </div>
 
       {/* MAIN TELEMETRY ROW: 8-Col Area Chart + 4-Col Alert Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Main Area Chart & Conversion Funnel (8 Columns) */}
-        <div className="lg:col-span-8 p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-5">
+        <Reveal variant="up" delay={80} className="lg:col-span-8 p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-[#1F1F22] pb-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -560,10 +561,10 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
 
         {/* Right 4 Columns: Priority Alert Panel & Forecast Telemetry */}
-        <div className="lg:col-span-4 p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col justify-between space-y-4">
+        <Reveal variant="up" delay={160} className="lg:col-span-4 p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm flex flex-col justify-between space-y-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1F1F22] pb-4">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -636,11 +637,11 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
               </div>
             </div>
           </div>
-        </div>
+        </Reveal>
       </div>
 
       {/* SECTION 2: EXECUTIVE LEADERBOARD TABLE */}
-      <div className="p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
+      <Reveal variant="up" delay={80} className="p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-[#1F1F22] pb-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -737,11 +738,11 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
             </tbody>
           </table>
         </div>
-      </div>
+      </Reveal>
 
       {/* SECTION 3: 8-Col Multi-Project Inventory + 4-Col Lead Channel Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
+        <Reveal variant="up" delay={80} className="lg:col-span-8 p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1F1F22] pb-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -801,9 +802,9 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
               </div>
             )}
           </div>
-        </div>
+        </Reveal>
 
-        <div className="lg:col-span-4 p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
+        <Reveal variant="up" delay={160} className="lg:col-span-4 p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1F1F22] pb-4">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -833,11 +834,11 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
               );
             })}
           </div>
-        </div>
+        </Reveal>
       </div>
 
       {/* SECTION 4: RECENT AI ENQUIRIES STREAM */}
-      <div className="p-5 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
+      <Reveal variant="up" delay={80} className="p-4 sm:p-6 rounded-[16px] bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#1F1F22] pb-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">Recent AI Enquiries Stream</h2>
@@ -890,7 +891,7 @@ export const BuilderDashboard: React.FC<{ onNavigateTab?: (tab: string) => void 
             No buyer enquiries recorded yet for this workspace.
           </div>
         )}
-      </div>
+      </Reveal>
     </div>
   );
 };

@@ -553,7 +553,9 @@ const MainContent: React.FC = () => {
           )}
 
           <main className="flex-1 min-w-0">
-            {renderRoleContent()}
+            <div key={activeTab} className="motion-tab-enter">
+              {renderRoleContent()}
+            </div>
           </main>
         </div>
       </div>

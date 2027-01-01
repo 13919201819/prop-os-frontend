@@ -25,6 +25,7 @@ import { apiService } from '../../lib/api';
 import { logStep } from '../../lib/logger';
 import { ProjectDocument } from '../../types';
 import { ActionFeedbackModal, ActionFeedbackData } from '../ui/ActionFeedbackModal';
+import { Reveal } from '../ui/Reveal';
 
 const MAX_DOC_BYTES = 5 * 1024 * 1024; // 5 MB max per file
 
@@ -561,7 +562,7 @@ export const ProjectDocumentsPage: React.FC<ProjectDocumentsPageProps> = ({
   const allDocs = activeProject.documents || [];
 
   return (
-    <div className="p-3 sm:p-4 md:p-6 w-full space-y-6 animate-in fade-in max-w-full overflow-hidden transition-colors">
+    <div className="p-4 sm:p-6 w-full space-y-6 max-w-full overflow-hidden transition-colors">
       {toastMessage && (
         <div className="fixed top-20 right-8 z-50 px-4 py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-2 shadow-2xl animate-in slide-in-from-top-4">
           <Check className="w-4 h-4 text-white" />
@@ -570,7 +571,7 @@ export const ProjectDocumentsPage: React.FC<ProjectDocumentsPageProps> = ({
       )}
 
       {/* Header Banner: Specific Project Context & Switcher */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm min-w-0">
+      <Reveal variant="down" className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm min-w-0">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             {onNavigateToCatalogue && (
@@ -627,10 +628,10 @@ export const ProjectDocumentsPage: React.FC<ProjectDocumentsPageProps> = ({
             </select>
           </div>
         </div>
-      </div>
+      </Reveal>
 
       {/* Section 1: 5 Core Document Slots for Selected Project */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4 min-w-0">
+      <Reveal variant="up" delay={80} className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4 min-w-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
@@ -781,13 +782,13 @@ export const ProjectDocumentsPage: React.FC<ProjectDocumentsPageProps> = ({
             );
           })}
         </div>
-      </div>
+      </Reveal>
 
       {/* Section 2: Ask Questions + Upload Form + Project Q&As */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
         <div className="lg:col-span-7 space-y-6 min-w-0">
           {/* Ask & Test Uploaded Documents */}
-          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4 min-w-0">
+          <Reveal variant="up" delay={160} className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-sky-600 dark:text-[#00E5FF] shrink-0" />
@@ -976,7 +977,7 @@ export const ProjectDocumentsPage: React.FC<ProjectDocumentsPageProps> = ({
                 )}
               </div>
             )}
-          </div>
+          </Reveal>
 
           {/* Custom Project Q&As */}
           <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-[#1F1F22] shadow-sm space-y-4 min-w-0">
